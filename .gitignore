@@ -18,6 +18,9 @@
 *.tfvars
 !*.tfvars.example
 backend.hcl
+# Used only for the one-time local-state first apply (docs/identities.md).
+override.tf
+*_override.tf
 
 # Local tooling
 .claude/settings.local.json

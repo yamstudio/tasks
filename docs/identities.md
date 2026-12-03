@@ -35,14 +35,26 @@ infra/            web app, plan, SQL, database.   Applied by CI after approval (
 infra identity will have no rights over Entra or role assignments, and CI never applies `infra/identity/`. Do not give CI
 that ability "to save a manual step": a compromised pipeline could then grant itself anything.
 
-## What exists today
+## The identities
 
-| Identity | Kind | Purpose | May do |
+Each identity serves one purpose and is named `theseus-<purpose>`. The names say *what they protect*, not where they are
+called from. Never widen one to cover another.
+
+| Identity | Used by | May do today | Gains with the app layer |
 |---|---|---|---|
-| `theseus-export` | public client app registration, personal Microsoft accounts only, no secret | the Microsoft To Do export script (`docs/import.md`) | delegated Microsoft Graph `Tasks.Read` (read-only), consented by the owner at sign-in |
+| `theseus-export` | the Microsoft To Do export script (`docs/import.md`); a public client for personal Microsoft accounts, no secret | delegated Graph `Tasks.Read` (read-only), consented by the owner at sign-in | nothing |
+| `theseus-plan` | `terraform plan` on pull requests | Reader on the resource group; Storage Blob Data Reader on the app-state container | |
+| `theseus-infra` | `terraform apply` in a release (approval-gated environment) | Reader on the resource group (to look it up); Storage Blob Data Contributor on the app-state container | Contributor on the App Service plan, web app and SQL server (each one) |
+| `theseus-deploy` | the release deploy job | nothing yet | Website Contributor on the web app only |
+| `theseus-migrate` | the release migration job | nothing yet | a custom role limited to SQL firewall rules on the SQL server, plus a database user created by hand |
 
-Client ids are public identifiers, but this one names the owner's tenant, so it goes in `~/.config/tasks/export.env`
-and never into the repo.
+The CI identities trust exactly one GitHub subject each (a pull request, or one environment); the subjects are in
+`infra/identity/main.tf`. The grants table in that file is the source of truth for what each may do. The app layer's
+resources do not exist yet, so the rows that refer to them, and the `theseus-web` sign-in app registration with its
+managed identity and "assignment required" setting, are added with the app layer.
+
+Client ids are public identifiers, but they name the owner's tenant, so they go in `~/.config/tasks/export.env` (the
+export one) or into GitHub variables, and never into the repo.
 
 ## What GitHub will hold (same model as the owner's other infrastructure)
 
@@ -60,40 +72,39 @@ variables: variables print in plain text in public logs, so a composite action d
 Each CI identity gets one purpose, binds to one GitHub subject (a pull request, or one environment with a required
 reviewer and a branch or tag rule), and is never widened to cover another purpose.
 
-## Bootstrap: the state backend (one time, owner, by hand)
+## First apply: the state storage, then the identities (owner, one time)
 
-Terraform cannot create the storage that holds its own state, so this is done once with the Azure CLI. The identity layer
-creates only an Entra app registration, so nothing else has to exist first. Use placeholders below; the real names stay
-in your gitignored `backend.hcl` and tfvars, never in the repo.
+`infra/identity/` creates the storage account that holds its own state (`state.tf`), so the first apply runs with local
+state and is then migrated into the account it created. Only the resource group is made by hand (resource groups are
+never managed by Terraform here). Use placeholders below; the real names stay in your gitignored `terraform.tfvars` and
+`backend.hcl`, never in the repo.
 
-```zsh
-az login
-az group create --name <resource group> --location <region>
-az storage account create --name <state account> --resource-group <resource group> --location <region> \
-  --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 \
-  --allow-blob-public-access false --allow-shared-key-access false
-az storage account blob-service-properties update --account-name <state account> --resource-group <resource group> \
-  --enable-versioning true
-az role assignment create --assignee <your object id> --role "Storage Blob Data Contributor" \
-  --scope "$(az storage account show --name <state account> --resource-group <resource group> --query id -o tsv)"
-# Role assignments can take a few minutes to take effect; then:
-az storage container create --account-name <state account> --name tfstate-identity --auth-mode login
-```
+1. By hand: `az login`, then `az group create --name <resource group> --location <region>`.
+2. `cd infra/identity`. Copy `terraform.tfvars.example` and `backend.hcl.example` to `terraform.tfvars` and
+   `backend.hcl` and fill them in (both gitignored). The state account name must be globally unique (3 to 24 lowercase
+   letters and digits). Keep the keys `theseus-identity.tfstate` (this layer) and `theseus.tfstate` (the app layer).
+3. Local state for the first apply: create `local_override.tf` (gitignored) containing
+   `terraform { backend "local" {} }`, then `terraform init`, `terraform plan`, read it, `terraform apply`. The plan
+   creates the state account, its two containers and your blob role, five app registrations with service principals,
+   the CI federated credentials, and four role assignments, and nothing else.
+4. Migrate: delete `local_override.tf`, wait a few minutes for your new Storage Blob Data Contributor role to take
+   effect, then `terraform init -migrate-state -backend-config=backend.hcl` and answer yes to copying the state. Run
+   `terraform plan`: it must report no changes. Only then delete the local `terraform.tfstate*` files.
+5. `terraform output -raw export_client_id`, and put the value in `~/.config/tasks/export.env` (`chmod 600`) as
+   `TASKS_CLIENT_ID=...`. `terraform output client_ids` lists the CI client ids, which become GitHub variables later.
 
-The account is private, versioned and Entra-only (no shared keys), so access is by role only. The state account name must
-be globally unique (3 to 24 lowercase letters and digits). Subscription Owner is enough to run all of this.
-
-## Setting up the export app (one time, owner)
-
-1. `cd infra/identity`, copy `terraform.tfvars.example` and `backend.hcl.example` to `terraform.tfvars` and `backend.hcl`,
-   and fill them in (both gitignored). The backend from the bootstrap above must exist, and your user needs Storage Blob Data Contributor on it. Keep the key `theseus-identity.tfstate`.
-2. `az login`, `terraform init -backend-config=backend.hcl`, `terraform plan`, read it, `terraform apply`.
-3. `terraform output -raw export_client_id`, and put the value in `~/.config/tasks/export.env` (`chmod 600`) as
-   `TASKS_CLIENT_ID=...`.
+The account is private, versioned, Entra-only (no shared keys) and soft-delete protected, and its resources carry
+`prevent_destroy`. Every later apply uses the remote state as usual (`terraform init -backend-config=backend.hcl`).
 
 ## Do not
 
+- **Destroy or remove from state the state account or its containers.** They hold the state itself.
 - **Delete or recreate `theseus-export` while an export is in progress.**
 - **Make a CI identity able to apply `infra/identity/`.** See the rule above.
 - **Commit** `terraform.tfvars`, `backend.hcl`, state, or any name or id from them.
 - **Add a client secret** to any registration here. If something seems to need one, stop and ask.
+
+## Adding an identity
+
+Add an entry to `local.identities` and rows to `local.grants` in `infra/identity/main.tf`, name it `theseus-<purpose>`,
+bind its subject to one environment, apply from the laptop, and update the table above.

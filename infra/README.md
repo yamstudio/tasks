@@ -4,8 +4,8 @@ Two layers, two state files, two appliers. **Read `docs/identities.md` first.**
 
 | Directory | Manages | Applied by | State |
 |---|---|---|---|
-| `infra/identity/` | Entra app registrations (today: `theseus-export`; later the CI identities and the web sign-in app) and role assignments | the owner, from a laptop, rarely | container `tfstate-identity`, key `theseus-identity.tfstate` |
-| `infra/` (not yet created) | web app, its plan, the SQL server and database | the release workflow, after approval | container `tfstate` (to be decided when the app layer lands), key `theseus.tfstate` |
+| `infra/identity/` | Entra app registrations (the export client and the CI identities; later the web sign-in app) and role assignments | the owner, from a laptop, rarely | container `tfstate-identity`, key `theseus-identity.tfstate` |
+| `infra/` (not yet created) | web app, its plan, the SQL server and database | the release workflow, after approval | container `tfstate`, key `theseus.tfstate` |
 
 Resource groups are created by hand and only read by Terraform.
 
@@ -18,8 +18,11 @@ owner's object id) live in gitignored files in each layer, never in `.tf`:
 The data guard blocks `*.tfvars`, `backend.hcl`, `*.tfstate*` and `.terraform/` from being committed. The provider lock
 file (`.terraform.lock.hcl`) is committed.
 
-State is in a private, versioned, Entra-only blob container. The container may be shared with another project on the same storage account, so the **key must always carry the codename** (`theseus-*.tfstate`): two projects using the same container and key would make one plan against the other's resources. Access control is per container, so a shared container also shares its role assignments; the identity container is one that no CI identity may touch, which keeps sharing it harmless. Revisit before the app layer, where CI identities get roles on its container. The signed-in user needs a data-plane role (Storage Blob Data Contributor) on the container; subscription Owner is not enough. State can contain whatever an attribute holds, so treat it
-as sensitive even though this layer holds no secrets.
+State is in a private, versioned, Entra-only blob account that `infra/identity/` itself creates (`state.tf`; the first
+apply uses local state and is then migrated, see `docs/identities.md`). It holds no secrets by design, but state can
+contain whatever an attribute holds, so treat it as sensitive. Keys carry the codename (`theseus-*.tfstate`). The signed-in
+user needs a data-plane role (Storage Blob Data Contributor), which `state.tf` grants to the owner; subscription Owner is
+not enough.
 
 ## Use (owner)
 

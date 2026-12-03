@@ -2,14 +2,18 @@ terraform {
   required_version = ">= 1.15.0"
 
   required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
+    }
     azuread = {
       source  = "hashicorp/azuread"
       version = "~> 3.0"
     }
   }
 
-  # Own state, in a container separate from the app layer's (tfstate-identity): this layer is applied by the
-  # owner from a laptop, never by CI, and no CI identity may have any right on this container.
+  # Own state, in its OWN container (tfstate-identity), separate from the app layer's (var.tfstate_container): this
+  # layer is applied by the owner from a laptop, never by CI, and no CI identity may have any right on this container.
   # Names come from -backend-config=backend.hcl.
   backend "azurerm" {
     use_azuread_auth = true
@@ -18,4 +22,11 @@ terraform {
 
 provider "azuread" {
   tenant_id = var.tenant_id
+}
+
+provider "azurerm" {
+  features {}
+
+  subscription_id     = var.subscription_id
+  storage_use_azuread = true
 }
