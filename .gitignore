@@ -1,0 +1,24 @@
+# Real data and secrets: never commit (see CLAUDE.md "Data safety rules").
+/export/
+/exports/
+/backup/
+/backups/
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.key
+
+# Local tooling
+.claude/settings.local.json
+*.user
+.vs/
+
+# Build output
+bin/
+obj/
+node_modules/
+dist/
+coverage/
