@@ -1,6 +1,6 @@
 # Tasks: initial design
 
-Status: draft v1, 2026-12-02. Decisions marked **proposed** are not yet confirmed; **open** items are listed at the end. Companion documents: [`sync.md`](sync.md) (offline and sync) and [`import.md`](import.md) (export from Microsoft To Do and import).
+Status: draft v2, 2026-12-03 (updated after the first real export). Decisions marked **proposed** are not yet confirmed; **open** items are listed at the end. Companion documents: [`sync.md`](sync.md) (offline and sync) and [`import.md`](import.md) (export from Microsoft To Do and import).
 
 Examples in this repository are invented. Never put real task content in any file here (see "Data safety").
 
@@ -68,15 +68,13 @@ Every synced table has the same bookkeeping columns:
 
 ### Entities
 
-**`TaskList`**: `Name`, `Position` (fractional-index string for manual order), optional `GroupId` (**open**, depends on what the export contains).
+**`TaskList`**: `Name`. No manual order and no groups (owner decision, 2026-12-03): lists sort by name or recent activity, to be decided in the UI.
 
-**`TaskItem`**: `ListId`, `Title`, `Notes` (nullable text), `DueDate` (a calendar date, no time of day, no time zone), `Starred` (bool), `CompletedAt` (null = open), `Position`.
+**`TaskItem`**: `ListId`, `Title`, `Notes` (nullable plain text; the export has no HTML notes), `DueDate` (a calendar date: the export's due dates carry no time of day), `Starred` (bool), `CompletedAt` (null = open). No manual order: open tasks sort by `CreatedAt` (direction to decide).
 
-**`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`, `Position`. Flat checklist, one level only. **Proposed**; kept only if the export shows real use.
+**`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`. Flat checklist, one level. **Optional, lowest priority:** the export shows subtasks are almost unused. Decide whether to build it before designing the schema.
 
-**`ListGroup`**: `Name`, `Position`. **Open**: depends on whether the export can recover list groups at all.
-
-**Not stored:** reminders, recurrence, attachments, categories, "My Day". The raw export keeps all of them, so nothing is lost; the app just does not model them. Revisit attachments if the export shows they were used.
+**Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, list groups, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links on a few tasks) are **proposed** to be appended to `Notes` as plain text during import.
 
 ### Infrastructure tables
 
@@ -86,7 +84,8 @@ Every synced table has the same bookkeeping columns:
 ### Rules
 
 - Completed tasks stay in `TaskItem` with `CompletedAt` set. The UI shows them collapsed per list, loaded on demand.
-- The replica syncs everything unless the export shows the history is large enough to matter (a few thousand rows is trivial). Decide after the export.
+- The dataset is small for a database, so the replica syncs everything, completed history included. The size problem is in the UI instead: the owner has one very large list (design target: lists of several thousand items, mostly completed, must stay instant on a phone), so completed items are folded and loaded on demand, and long lists are virtualized.
+- Tasks migrated from Wunderlist into Microsoft To Do carry the **migration day** as their creation time; the original creation times are not recoverable from the API. Completion times are preserved. Import creation times as they are (**proposed**: mark such tasks as imported so the data is not presented as more precise than it is).
 - Titles are trimmed, non-empty and length-limited. Due dates are dates. These checks live in the core library, so the client and server cannot disagree.
 - Search starts as a simple case-insensitive substring match; full-text search only if it proves slow.
 
@@ -147,8 +146,8 @@ tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
 
 | Phase | Deliverable | Notes |
 |---|---|---|
-| 0 | Context and design (this PR) | README, docs, `CLAUDE.md`, `.gitignore` guardrails |
-| 1 | Export script and report | **Deadline-driven**; owner does the Entra app registration and sign-in |
+| 0 | Context, design, guardrails, CI, identity layer | **Done** |
+| 1 | Export script and report | **Done 2026-12-03** (one-time, raw JSON kept outside the repo) |
 | 2 | Schema, importer, core, REST API | Sync-ready model from day one |
 | 3 | PWA (online-first), deploy, cut over | Replaces To Do for daily use |
 | 4 | WASM spike, then the offline layer | Spike first; see `sync.md` |
@@ -169,10 +168,13 @@ This repository is **public**. The owner's real data (imported or created later)
 
 ## 15. Open questions
 
-1. What the real export contains: notes, subtasks, attachments, list groups, ordering. (Decides `Step`, `ListGroup`, attachments and whether order can be recovered.)
-2. App Service tier; whether the free Azure SQL offer is still available and suitable.
-3. Backup destination and retention.
-4. Edit versus delete conflict rule (proposed: edit wins).
-5. Sign-in behavior inside an installed iOS web app (spike).
-6. Size and load time of the WASM runtime on the phone (spike).
-7. Name and shape of the CLI command (alias to be decided).
+Resolved by the first export (2026-12-03), in general terms: notes are plain text; due dates are date-only; subtasks are almost unused; no recurring tasks, categories or attachments; reminders exist but are not modeled; a few tasks carry links; one list is very large; migrated tasks share a creation day (originals lost).
+
+1. Build `Step` (subtasks) at all, and how to import linked resources (proposed: append to notes).
+2. How to mark imported tasks whose creation time is the migration day (proposed: import as is and flag them).
+3. Edit versus delete conflict rule (proposed: edit wins).
+4. App Service tier; whether the free Azure SQL offer is still available and suitable.
+5. Backup destination and retention.
+6. Sign-in behavior inside an installed iOS web app (spike).
+7. Size and load time of the WASM runtime on the phone (spike).
+8. Name and shape of the CLI command (alias to be decided).

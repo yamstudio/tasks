@@ -12,11 +12,27 @@ Tasks: a personal to-do app for one user, replacing Microsoft To Do (retiring 20
 - Terraform tfvars, backend config and state hold environment names and ids (tenant, subscription, resource group, owner's object id): gitignored, never committed or pasted, in anything public.
 
 ## Status and next steps
-Phase 0, design. Nothing runs yet. Decided: real database, .NET server, React PWA, C# sync core compiled to WASM (spike first, TypeScript fallback), Entra sign-in, staged delivery (online-first, then offline), backup outside the DB. See `docs/design.md` section 13 for phases and section 15 for open questions.
-- **Done:** `.gitignore` and the pre-commit data guard (`scripts/check-no-data.zsh`).
-- **Done:** the identity-layer scaffold (`infra/identity/`, the `theseus-export` app registration; the owner applies it).
-- **Next:** `scripts/export-todo.zsh` per `docs/import.md` (the owner applies the identity layer, then does the interactive sign-in), then the app layer (`infra/`, CI identities, deploy).
-- **How to work:** branch, change with tests, run the checks, open a PR, merge only when the owner says. Ask before designing anything with real tradeoffs.
+Design, guardrails, CI, the identity layer and the one-time export are **done** (as of 2026-12-03). No C# or UI code exists yet. **The next real work is the C# side.** Decided (details in `docs/`): real database; .NET server; React PWA, online-first and then offline; C# sync core compiled to WASM (spike first, TypeScript fallback); Entra sign-in; Azure SQL; Terraform in two layers; backup outside the DB; a deliberately small data model (lists, tasks, notes, star, due date, done; no groups, manual order, reminders, recurrence or attachments).
+
+**Next, in order** (each item its own PR; ask before designing anything with real tradeoffs):
+1. .NET solution scaffold: `src/Core` (domain and sync rules, no I/O), `src/WebApi`, `tests/Core.Tests`, `tests/WebApi.Tests`, `global.json`, `.editorconfig`, format and warnings-as-errors, and a `dotnet` job in `ci.yml` (add its name to the `master` protection; the owner owns that setting).
+2. Local dev database: `scripts/dev-db.zsh` (Podman SQL Server, generated password kept outside the repo) and a startup guard that refuses non-local databases.
+3. Schema and EF migrations per `docs/design.md` section 5 (sync-ready from day one: client UUIDs, per-field clocks, tombstones, `Seq`).
+4. Importer (`src/Importer`) reading the raw export at `~/.local/share/tasks/export/<timestamp>/` (outside the repo, read-only; verify the manifest hashes first), with synthetic fixtures only. Mapping: `docs/import.md` section 5.
+5. REST API, then the React PWA (online-first); the WASM and iOS spike (`docs/sync.md` section 8) and the offline layer after; app-layer Terraform (CI grants, sign-in app, web app, SQL) when deploy is near.
+
+**What the export showed** (general terms; the numbers stay local): `docs/import.md` section 7. Key points: notes plain text, date-only due dates, subtasks almost unused, no recurrence, categories or attachments, one very large mostly-completed list (the UI must stay instant on lists of several thousand items), and migrated tasks carry the migration day as creation time (originals lost, completion times kept).
+
+**Open decisions** (`docs/design.md` section 15): build subtasks or not; how to import linked resources and flag migration-day creation times; edit-vs-delete conflict rule (proposed: edit wins); App Service tier and Azure SQL tier; backup destination; the CLI alias.
+
+**State on the owner's machine** (not in the repo; never commit or paste values): the raw export under `~/.local/share/tasks/export/`; `~/.config/tasks/export.env`; gitignored `infra/identity/terraform.tfvars` and `backend.hcl`. The identity layer is applied: the state storage account and containers, the `theseus-export` app registration, and four CI identities (plan, infra, deploy, migrate) that have **no resource-specific rights yet**. Remote state is in use. Installed: .NET SDK 10, Podman, Node 26, Terraform, `az`, `jq`.
+
+## Working preferences (from the owner)
+- **A question gets an answer in text.** Change files, commit or push only when asked.
+- **Keep effort on the app.** One-off tooling stays small and untested; no fake services for throwaways. Real tests for C# and UI logic, in the same change as the code.
+- **Do not over-slice PRs.** Prerequisites that belong together (for example Terraform plus the resources it needs) go in one PR.
+- **Merge only when told** ("merge"). Before reporting CI green, confirm the run is for the PR's head commit.
+- The data guard has already caught real mistakes; never bypass it, fix the file.
 
 ## Layout
 Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`). Exists so far:
@@ -28,7 +44,7 @@ Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`
 
 ## Environments
 - Dev: WSL2 on Arch Linux, zsh.
-- Local DB (later): a throwaway SQL Server container run by Podman, managed by `scripts/dev-db.zsh`. Production: Azure App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release.
+- Local DB (next): a throwaway SQL Server container run by Podman, managed by `scripts/dev-db.zsh`. Production: Azure App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release.
 
 ## Commands
 Verified on WSL2 Arch:
