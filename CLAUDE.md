@@ -12,18 +12,24 @@ Tasks: a personal to-do app for one user, replacing Microsoft To Do (retiring 20
 
 ## Status and next steps
 Phase 0, design. Nothing runs yet. Decided: real database, .NET server, React PWA, C# sync core compiled to WASM (spike first, TypeScript fallback), Entra sign-in, staged delivery (online-first, then offline), backup outside the DB. See `docs/design.md` section 13 for phases and section 15 for open questions.
-- **Next:** (1) `scripts/export-todo.zsh` per `docs/import.md`; the owner does the Entra app registration and the interactive sign-in. (2) `.gitignore` and a pre-commit data guard, before any real data exists on this machine.
+- **Done:** `.gitignore` and the pre-commit data guard (`scripts/check-no-data.zsh`).
+- **Next:** `scripts/export-todo.zsh` per `docs/import.md`; the owner does the Entra app registration and the interactive sign-in.
 - **How to work:** branch, change with tests, run the checks, open a PR, merge only when the owner says. Ask before designing anything with real tradeoffs.
 
 ## Layout
-Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`, `scripts/`, `tests/`). Only docs exist so far; update this section when code lands.
+Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`). Exists so far:
+- `scripts/check-no-data.zsh`: blocks staged paths and content that look like real data or secrets (`-a` scans all tracked files). `scripts/setup-hooks.zsh` enables `.githooks/pre-commit`, which runs it. Never bypass it (`--no-verify`); fix the file instead.
+- `scripts/test.zsh` runs `tests/*.test.zsh`.
 
 ## Environments
 - Dev: WSL2 on Arch Linux, zsh.
 - Local DB (later): a throwaway SQL Server container run by Podman, managed by `scripts/dev-db.zsh`. Production: Azure App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release.
 
 ## Commands
-None yet. Add the verified commands here with the first code.
+Verified on WSL2 Arch:
+- `scripts/setup-hooks.zsh` (once per clone; `-n` dry run) enables the data guard hook.
+- `scripts/test.zsh` runs the shell tests. `scripts/check-no-data.zsh -a` scans the whole repo.
+- `zsh -n <file>` checks script syntax.
 
 ## Conventions
 - Shell: idiomatic zsh. Shebang `#!/usr/bin/env zsh`, then `emulate -L zsh` and `setopt err_exit no_unset pipe_fail`. Use `zparseopts`, `$+commands[cmd]`, `print -u2`; `if` blocks, not `[[ ]] && cmd`; no `which`, no `echo` flags, no backticks; do not name variables after zsh specials. Anything that changes the system is idempotent, backs up rather than overwrites, and supports `-n` (dry run) and `-h`. Check syntax with `zsh -n`.
