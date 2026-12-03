@@ -1,0 +1,5 @@
+subscription_id         = "00000000-0000-0000-0000-000000000000"
+tenant_id               = "00000000-0000-0000-0000-000000000000"
+web_resource_group      = "<resource group>"
+tfstate_storage_account = "<state storage account>"
+app_owner_object_id     = "00000000-0000-0000-0000-000000000000"

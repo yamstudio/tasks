@@ -32,6 +32,10 @@ main() {
     '(^|/)(export|exports|backup|backups)/'   'export or backup directory'
     '(^|/)(manifest|lists)\.json$'            'looks like a raw export file'
     '(^|/)tasks-[0-9]+\.json$'                'looks like a raw export file'
+    '\.tfvars$'                               'Terraform variables file (environment-specific values)'
+    '(^|/)backend\.hcl$'                      'Terraform backend config (environment-specific names)'
+    '\.tfstate(\.[^/]*)?$'                    'Terraform state'
+    '(^|/)\.terraform/'                       'Terraform working directory'
   )
   # Content rules: grep flags, regex, reason. Matched lines are never printed.
   typeset -a content_rules=(
