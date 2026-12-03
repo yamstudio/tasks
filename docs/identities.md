@@ -60,10 +60,33 @@ variables: variables print in plain text in public logs, so a composite action d
 Each CI identity gets one purpose, binds to one GitHub subject (a pull request, or one environment with a required
 reviewer and a branch or tag rule), and is never widened to cover another purpose.
 
+## Bootstrap: the state backend (one time, owner, by hand)
+
+Terraform cannot create the storage that holds its own state, so this is done once with the Azure CLI. The identity layer
+creates only an Entra app registration, so nothing else has to exist first. Use placeholders below; the real names stay
+in your gitignored `backend.hcl` and tfvars, never in the repo.
+
+```zsh
+az login
+az group create --name <resource group> --location <region>
+az storage account create --name <state account> --resource-group <resource group> --location <region> \
+  --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 \
+  --allow-blob-public-access false --allow-shared-key-access false
+az storage account blob-service-properties update --account-name <state account> --resource-group <resource group> \
+  --enable-versioning true
+az role assignment create --assignee <your object id> --role "Storage Blob Data Contributor" \
+  --scope "$(az storage account show --name <state account> --resource-group <resource group> --query id -o tsv)"
+# Role assignments can take a few minutes to take effect; then:
+az storage container create --account-name <state account> --name tfstate-identity --auth-mode login
+```
+
+The account is private, versioned and Entra-only (no shared keys), so access is by role only. The state account name must
+be globally unique (3 to 24 lowercase letters and digits). Subscription Owner is enough to run all of this.
+
 ## Setting up the export app (one time, owner)
 
 1. `cd infra/identity`, copy `terraform.tfvars.example` and `backend.hcl.example` to `terraform.tfvars` and `backend.hcl`,
-   and fill them in (both gitignored). The state container `tfstate-identity` must exist (it may already, if shared on the same account) and the key must stay `theseus-identity.tfstate` (never another project's key), and your user needs Storage Blob Data Contributor on the container.
+   and fill them in (both gitignored). The backend from the bootstrap above must exist, and your user needs Storage Blob Data Contributor on it. Keep the key `theseus-identity.tfstate`.
 2. `az login`, `terraform init -backend-config=backend.hcl`, `terraform plan`, read it, `terraform apply`.
 3. `terraform output -raw export_client_id`, and put the value in `~/.config/tasks/export.env` (`chmod 600`) as
    `TASKS_CLIENT_ID=...`.
