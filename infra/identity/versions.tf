@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-  # Own state, in its OWN container (tfstate-theseus-identity), separate from the app layer: this layer is applied by the
+  # Own state, in a container separate from the app layer's (tfstate-identity): this layer is applied by the
   # owner from a laptop, never by CI, and no CI identity may have any right on this container.
   # Names come from -backend-config=backend.hcl.
   backend "azurerm" {
