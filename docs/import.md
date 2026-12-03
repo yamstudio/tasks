@@ -4,7 +4,7 @@ Status: draft v1, 2026-12-02. This is step zero and the only part with a deadlin
 
 ## 1. Context and timeline
 
-Microsoft announced on 2026-11-18/19 that To Do retires on 2027-06-30 ([Office Watch](https://office-watch.com/2026/microsoft-to-do-retirement/), [MacRumors](https://www.macrumors.com/2026/11/20/microsoft-to-retire-to-do-apps/)). Reported details that matter here: Microsoft says it plans an export option (contents unknown), and says the underlying service and APIs retire on separate, later timelines. We do not depend on either. Plan:
+Microsoft announced on 2026-11-18/19 that To Do retires on 2027-06-30 ([Microsoft's announcement](https://support.microsoft.com/en-us/planner/to-do-to-planner); news coverage: [Office Watch](https://office-watch.com/2026/microsoft-to-do-retirement/), [MacRumors](https://www.macrumors.com/2026/11/20/microsoft-to-retire-to-do-apps/)). Reported details that matter here: Microsoft says it plans an export option (contents unknown), and says the underlying service and APIs retire on separate, later timelines. We do not depend on either. Plan:
 
 1. **Now:** register the app, take the first export, keep the raw JSON, and learn what the data contains.
 2. Build the schema and importer against the real shape (with synthetic fixtures for tests).
