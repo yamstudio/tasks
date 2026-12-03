@@ -29,13 +29,11 @@ Known gaps to **verify with the first export**, not assume: list groups (I do no
 
 ## 3. One-time setup (owner, interactive)
 
-Done by the owner; Claude cannot sign in for them.
+Done by the owner; Claude cannot sign in or apply for them.
 
-1. Register an application in the Microsoft Entra portal (any personal account can do this; no paid subscription needed). Supported account types: personal Microsoft accounts (and, if offered, any organizational directory). Name it generically.
-2. Authentication: enable **allow public client flows** (device code sign-in). No client secret and no certificate.
-3. API permissions: Microsoft Graph, delegated, `Tasks.Read` (plus `offline_access` is not needed).
-4. Put the application (client) id in a gitignored file outside the repo, for example `~/.config/tasks/export.env` (`chmod 600`). The id is not a secret, but it identifies the owner's tenant, so it stays out of this public repository.
-5. Run the script, open the printed URL, enter the code, and sign in.
+1. Apply the identity layer (`infra/identity/`, Terraform, from a laptop): it creates the `theseus-export` app registration, a public client for personal Microsoft accounts with delegated `Tasks.Read` and no secret. Steps: `docs/identities.md`, "Setting up the export app".
+2. Put its client id (`terraform output -raw export_client_id`) in a gitignored file outside the repo, `~/.config/tasks/export.env` (`chmod 600`) as `TASKS_CLIENT_ID=...`. The id is not a secret, but it identifies the owner's tenant, so it stays out of this public repository.
+3. Run the script, open the printed URL, enter the code, and sign in (the personal account consents to `Tasks.Read` on first use).
 
 ## 4. The export script: `scripts/export-todo.zsh`
 

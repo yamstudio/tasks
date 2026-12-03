@@ -11,6 +11,14 @@
 *.p12
 *.key
 
+# Terraform: state and environment-specific values are never committed (the repo is public).
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+
 # Local tooling
 .claude/settings.local.json
 *.user

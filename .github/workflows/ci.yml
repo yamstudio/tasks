@@ -36,3 +36,19 @@ jobs:
         run: scripts/check-no-data.zsh -a
       - name: Shell tests
         run: scripts/test.zsh
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '~> 1.15'
+      - name: Format
+        run: terraform fmt -check -recursive infra
+      - name: Validate (no backend, no credentials)
+        run: |
+          for d in infra/identity; do
+            terraform -chdir="$d" init -backend=false -input=false -no-color
+            terraform -chdir="$d" validate -no-color
+          done
