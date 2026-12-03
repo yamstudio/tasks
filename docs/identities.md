@@ -27,8 +27,8 @@ generic name.
 ## Two Terraform layers, two appliers
 
 ```
-infra/identity/   Entra apps + role assignments.  Applied by the OWNER from a laptop, rarely.  State: container tfstate-identity
-infra/            web app, plan, SQL, database.   Applied by CI after approval (later).          State: container tfstate
+infra/identity/   Entra apps + role assignments.  Applied by the OWNER from a laptop, rarely.  State: container tfstate-theseus-identity
+infra/            web app, plan, SQL, database.   Applied by CI after approval (later).          State: container tfstate-theseus
 ```
 
 **The rule: the identity that can change infrastructure must never be able to change who is allowed to.** So the CI
@@ -63,7 +63,7 @@ reviewer and a branch or tag rule), and is never widened to cover another purpos
 ## Setting up the export app (one time, owner)
 
 1. `cd infra/identity`, copy `terraform.tfvars.example` and `backend.hcl.example` to `terraform.tfvars` and `backend.hcl`,
-   and fill them in (both gitignored). The state container `tfstate-identity` must exist.
+   and fill them in (both gitignored). The state container `tfstate-theseus-identity` must exist (never reuse another project's container or key), and your user needs Storage Blob Data Contributor on it.
 2. `az login`, `terraform init -backend-config=backend.hcl`, `terraform plan`, read it, `terraform apply`.
 3. `terraform output -raw export_client_id`, and put the value in `~/.config/tasks/export.env` (`chmod 600`) as
    `TASKS_CLIENT_ID=...`.
