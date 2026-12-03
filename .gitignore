@@ -33,3 +33,6 @@ obj/
 node_modules/
 dist/
 coverage/
+
+# Python bytecode (the fake Graph server used in tests)
+__pycache__/

@@ -15,13 +15,15 @@ Tasks: a personal to-do app for one user, replacing Microsoft To Do (retiring 20
 Phase 0, design. Nothing runs yet. Decided: real database, .NET server, React PWA, C# sync core compiled to WASM (spike first, TypeScript fallback), Entra sign-in, staged delivery (online-first, then offline), backup outside the DB. See `docs/design.md` section 13 for phases and section 15 for open questions.
 - **Done:** `.gitignore` and the pre-commit data guard (`scripts/check-no-data.zsh`).
 - **Done:** the identity-layer scaffold (`infra/identity/`, the `theseus-export` app registration; the owner applies it).
-- **Next:** `scripts/export-todo.zsh` per `docs/import.md` (the owner applies the identity layer, then does the interactive sign-in), then the app layer (`infra/`, CI identities, deploy).
+- **Done:** `scripts/export-todo.zsh` (tested against a fake Graph service). The owner has applied the identity layer.
+- **Next:** the owner runs the first real export and we read the local summary to settle the open data-model questions (`docs/design.md` section 15); then the schema and importer; the app layer (`infra/`, grants for the CI identities, deploy) follows.
 - **How to work:** branch, change with tests, run the checks, open a PR, merge only when the owner says. Ask before designing anything with real tradeoffs.
 
 ## Layout
 Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`). Exists so far:
 - `scripts/check-no-data.zsh`: blocks staged paths and content that look like real data or secrets (`-a` scans all tracked files). `scripts/setup-hooks.zsh` enables `.githooks/pre-commit`, which runs it. Never bypass it (`--no-verify`); fix the file instead.
-- `scripts/test.zsh` runs `tests/*.test.zsh`.
+- `scripts/export-todo.zsh`: the read-only Microsoft To Do export (`docs/import.md`). Output goes outside the repo and is the owner's personal data.
+- `scripts/test.zsh` runs `tests/*.test.zsh`. `tests/fake_graph.py` is the fake sign-in and Graph service (invented data) the export tests run against.
 - `infra/`: Terraform in two layers (`infra/identity/` applied by the owner from a laptop; the app layer later, applied by CI after approval). Read `docs/identities.md` and `infra/README.md` before touching it or any Azure role. Names carry the codename prefix (`theseus-<purpose>`).
 - `.github/workflows/ci.yml`: the `shell` job (script syntax, `check-no-data.zsh -a`, shell tests) and the `terraform` job (`fmt -check`, `validate`) on every PR and push to `master`.
 
@@ -32,6 +34,7 @@ Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`
 ## Commands
 Verified on WSL2 Arch:
 - `scripts/setup-hooks.zsh` (once per clone; `-n` dry run) enables the data guard hook.
+- Tools needed: `jq`, `curl`, `python3` (export script and its tests; Arch: `sudo pacman -S jq`).
 - `scripts/test.zsh` runs the shell tests. `scripts/check-no-data.zsh -a` scans the whole repo.
 - Terraform (no cloud access needed): `terraform fmt -check -recursive infra`, then `terraform -chdir=infra/identity init -backend=false` and `validate`. Never `apply`, `destroy`, `import` or `state`; `plan` only when the owner asks (it uses their Azure login). Details: `infra/README.md`.
 - `zsh -n <file>` checks script syntax. Before pushing, run `scripts/test.zsh` and `scripts/check-no-data.zsh -a` (CI runs the same).

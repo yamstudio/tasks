@@ -68,8 +68,9 @@ main() {
     [[ -n $text ]] || continue
 
     for (( i = 1; i <= $#content_rules; i += 3 )); do
-      # Test fixtures legitimately look like Graph payloads (with invented ids).
-      if [[ ${content_rules[i+2]} == 'looks like raw Graph JSON' && $f == tests/* ]]; then
+      # Test fixtures look like Graph payloads (with invented ids), and the export script's source names
+      # the paging field it follows. Real data never lives in either place.
+      if [[ ${content_rules[i+2]} == 'looks like raw Graph JSON' && ( $f == tests/* || $f == scripts/export-todo.zsh ) ]]; then
         continue
       fi
       if print -r -- $text | grep ${content_rules[i]} -q -- ${content_rules[i+1]}; then

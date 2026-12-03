@@ -32,6 +32,8 @@ jobs:
             echo "zsh -n $f"
             zsh -n "$f"
           done
+      - name: Syntax check the fake Graph service
+        run: python3 -I -m py_compile tests/fake_graph.py
       - name: Data guard over every tracked file
         run: scripts/check-no-data.zsh -a
       - name: Shell tests

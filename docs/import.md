@@ -37,26 +37,30 @@ Done by the owner; Claude cannot sign in or apply for them.
 
 ## 4. The export script: `scripts/export-todo.zsh`
 
-Design constraints (shell conventions from `CLAUDE.md`): zsh with `emulate -L zsh` and `setopt err_exit no_unset pipe_fail`; `-h` help and `-n` dry run; idempotent; never overwrites existing exports; needs only `curl` and `jq` (checked with `$+commands[...]`, with a clear message if missing).
+Conventions (from `CLAUDE.md`): zsh, `-h` help and `-n` dry run, never overwrites an existing export, needs only `curl`, `jq`, `sha256sum`, `awk` and `find`.
+
+**Configuration** (all outside the repository)
+- `TASKS_CLIENT_ID`, or `TASKS_CLIENT_ID=...` in `~/.config/tasks/export.env` (override the path with `TASKS_EXPORT_ENV`). The script warns if that file is readable by others.
+- `TASKS_EXPORT_DIR` (default `~/.local/share/tasks/export`). The script **refuses to run if that directory is inside a git repository**.
+- `TASKS_GRAPH_URL`, `TASKS_AUTH_URL` and `TASKS_RETRY_BASE` exist for the tests (a local fake service); real runs use the defaults.
 
 **Behavior**
-1. Load the client id from the env file. Fail clearly if missing.
-2. Device-code flow against the `consumers`/common authority: request a device code, print the URL and code, poll for the token. The access token is held **in memory only**, never written to disk, never printed, never put in a command line visible to `ps` (headers passed via stdin or a private temp file with `chmod 600`, removed on exit via a trap).
-3. Create `${TASKS_EXPORT_DIR:-$HOME/.local/share/tasks/export}/<UTC timestamp>/` with mode `700`. Refuse to reuse an existing directory.
-4. Fetch lists, then for each list all tasks (including completed), then per task the checklist items and linked resources, and attachments only where `hasAttachments` is true. Write each response page verbatim as JSON (`lists.json`, `tasks-<n>.json`, and so on, named by index, **not** by list title, so names do not leak through the file system).
-5. Token expiry (about an hour): if a request returns 401 mid-run, re-run the device-code step and continue; the script is resumable by skipping files already written.
-6. `manifest.json`: tool version, start and end time, counts per kind, SHA-256 of every file. Counts only, no titles.
-7. Validate every file with `jq empty`, and make the export read-only (`chmod -R a-w` on files, directory stays `700`).
-8. Print a short **local** summary: counts of lists, tasks (open and completed), tasks with notes, with checklist items, with attachments, with recurrence, with reminders, with categories, starred, and the date range of `createdDateTime`. Aggregate numbers only. This feeds the open questions in `design.md`; the numbers stay on the owner's machine and are not committed or pasted into PRs.
-9. `-n` prints what would be done (endpoints, output location) and does not authenticate or write anything.
+1. Device-code sign-in against the `consumers` authority, scope `Tasks.Read`. The script prints the URL and code and polls. The access token is held **in memory only**: never written to disk, never printed, and passed to `curl` on stdin, not on the command line where `ps` could see it.
+2. Writes into `<dir>/<UTC timestamp>.partial/` (mode `700`) and renames it to `<UTC timestamp>` only when everything succeeded and validated. A directory still ending in `.partial` is an incomplete export; there is no resume, just run again.
+3. Fetches lists, then per list its tasks (completed ones included), then per task its checklist items and linked resources, and for tasks that report attachments the attachment list plus each attachment's full content. Every response page is written verbatim, unmodified, with all `@odata.*` fields.
+4. File names carry **no titles or ids**: `lists.p001.json`, `L0001/tasks.p001.json`, `L0001/T0001.checklist.p001.json`, `.linked.`, `.attachments.`, `.attachment.A001.json`. The numbers are positions in listing order (list 1 of N, task 1 of M).
+5. Retries throttling (429, honoring `Retry-After`), 5xx and network errors with backoff (6 attempts). If the token expires mid-run (401), it signs in again once and continues. Other errors stop the run. Error messages never contain URLs, ids or response bodies.
+6. Writes `manifest.json`: tool version, start and end time, a summary of aggregate counts, and the SHA-256 of every file. Counts only, no titles.
+7. Validates every file with `jq`, then makes files read-only (`400`) and directories `700`.
+8. Prints the summary locally (lists, tasks open and completed, with notes, starred, recurring, with reminder, with categories, with attachments, tasks with checklist items, with linked resources, attachment files, first and last creation date). **Aggregate numbers only, for the owner's eyes: never paste or commit them.** These numbers answer the open questions in `design.md`.
+9. `-n` prints what it would do and touches neither the network nor the disk.
 
 **Verification**
-- Run the export twice and diff the two (ignoring paging order and `lastModifiedDateTime` drift): the data should be stable.
-- Spot-check a few lists in the To Do app against the files, by hand.
-- Confirm the manifest hashes still match before any conversion.
-- Script tests run against a local fake Graph server serving synthetic pages (paging, a 429, an expired token), so no real account is needed in tests.
+- The tests (`tests/export.test.zsh`) run the real script against a local fake sign-in and Graph service (`tests/fake_graph.py`, invented data) covering paging, a pending sign-in poll, throttling, an expired token, a persistent server error, the file layout and modes, manifest hashes, no token on disk, and that no ids or titles reach the output.
+- For a real export: run it twice and compare the two directories (modification times will drift), spot-check a few lists in the To Do app against the files, and confirm the manifest hashes before any conversion with `cd <export> && jq -r '.files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum -c --quiet`.
+- What the real service returns (for example whether attachments or list groups appear at all) is only known after the first real export.
 
-**Raw JSON is the backup.** Back it up outside the working tree as well (encrypted copy somewhere private). Conversion only ever reads it.
+**Raw JSON is the backup.** Back it up outside the working tree as well (an encrypted copy somewhere private). Conversion only ever reads it.
 
 ## 5. Mapping to Tasks
 

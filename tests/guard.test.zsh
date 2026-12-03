@@ -103,6 +103,10 @@ fresh_repo; stage docs/x.json '{"@odata.nextLink": "x"}'
 check fail "raw graph json outside tests"
 fresh_repo; stage tests/fixtures/page.json '{"@odata.nextLink": "x"}'
 check pass "graph-shaped fixture under tests"
+fresh_repo; stage scripts/export-todo.zsh '{"@odata.nextLink": "x"}'
+check pass "the export script may name the paging field"
+fresh_repo; stage scripts/other.zsh '{"@odata.nextLink": "x"}'
+check fail "other scripts may not"
 
 fresh_repo; stage README.md "ok"; print "A=1" > .env
 check pass "unstaged bad file is ignored in staged mode"
