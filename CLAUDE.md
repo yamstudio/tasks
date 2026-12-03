@@ -21,6 +21,7 @@ Phase 0, design. Nothing runs yet. Decided: real database, .NET server, React PW
 ## Layout
 Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`). Exists so far:
 - `scripts/check-no-data.zsh`: blocks staged paths and content that look like real data or secrets (`-a` scans all tracked files). `scripts/setup-hooks.zsh` enables `.githooks/pre-commit`, which runs it. Never bypass it (`--no-verify`); fix the file instead.
+- `scripts/export-todo.zsh`: the one-time Microsoft To Do export (`docs/import.md`). Deliberately no tests. Output goes outside the repo and is the owner's personal data. Needs `jq` (Arch: `sudo pacman -S jq`).
 - `scripts/test.zsh` runs `tests/*.test.zsh`.
 - `infra/`: Terraform in two layers (`infra/identity/` applied by the owner from a laptop; the app layer later, applied by CI after approval). Read `docs/identities.md` and `infra/README.md` before touching it or any Azure role. Names carry the codename prefix (`theseus-<purpose>`).
 - `.github/workflows/ci.yml`: the `shell` job (script syntax, `check-no-data.zsh -a`, shell tests) and the `terraform` job (`fmt -check`, `validate`) on every PR and push to `master`.
