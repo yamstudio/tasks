@@ -20,6 +20,7 @@ Phase 0, design. Nothing runs yet. Decided: real database, .NET server, React PW
 Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`, `src/UI`). Exists so far:
 - `scripts/check-no-data.zsh`: blocks staged paths and content that look like real data or secrets (`-a` scans all tracked files). `scripts/setup-hooks.zsh` enables `.githooks/pre-commit`, which runs it. Never bypass it (`--no-verify`); fix the file instead.
 - `scripts/test.zsh` runs `tests/*.test.zsh`.
+- `.github/workflows/ci.yml`: the `shell` job (script syntax, `check-no-data.zsh -a`, shell tests) on every PR and push to `master`.
 
 ## Environments
 - Dev: WSL2 on Arch Linux, zsh.
@@ -29,7 +30,7 @@ Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`
 Verified on WSL2 Arch:
 - `scripts/setup-hooks.zsh` (once per clone; `-n` dry run) enables the data guard hook.
 - `scripts/test.zsh` runs the shell tests. `scripts/check-no-data.zsh -a` scans the whole repo.
-- `zsh -n <file>` checks script syntax.
+- `zsh -n <file>` checks script syntax. Before pushing, run `scripts/test.zsh` and `scripts/check-no-data.zsh -a` (CI runs the same).
 
 ## Conventions
 - Shell: idiomatic zsh. Shebang `#!/usr/bin/env zsh`, then `emulate -L zsh` and `setopt err_exit no_unset pipe_fail`. Use `zparseopts`, `$+commands[cmd]`, `print -u2`; `if` blocks, not `[[ ]] && cmd`; no `which`, no `echo` flags, no backticks; do not name variables after zsh specials. Anything that changes the system is idempotent, backs up rather than overwrites, and supports `-n` (dry run) and `-h`. Check syntax with `zsh -n`.
@@ -38,4 +39,4 @@ Verified on WSL2 Arch:
 - Do not mention other personal projects in this repo.
 
 ## Git workflow
-`master` is protected (PR required, branch up to date, admins included, no force-push, no deletion). Branch off `master`, open a PR, squash-merge (titles end with `(#N)`); branches delete on merge. Required CI check names get added to protection when the first workflow exists. Claude merges only when the owner says so. Commit messages: short imperative summary.
+`master` is protected (PR required, branch up to date, admins included, no force-push, no deletion). Branch off `master`, open a PR, squash-merge (titles end with `(#N)`); branches delete on merge. The required check is `shell`; add each new job's name to the protection when the job lands (owner-owned GitHub setting). Claude merges only when the owner says so. Commit messages: short imperative summary.

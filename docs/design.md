@@ -51,7 +51,7 @@ The **core library** (C#, no I/O) holds the domain rules: applying operations, m
 | Sync core | C# class library, WASM in the browser | **Proposed**, pending the spike. |
 | Local storage | IndexedDB (via a small wrapper) | Replica, outbox, metadata. |
 | Auth | Entra sign-in restricted to the owner's personal Microsoft account | CLI later uses a revocable personal token stored outside the repo. |
-| Hosting | Azure App Service plus Azure SQL | **Open:** infrastructure as code or portal-configured; Free App Service tier or Basic. |
+| Hosting | Azure App Service plus Azure SQL | Infrastructure as code with Terraform, in two layers (`infra/identity/` applied by the owner from a laptop; `infra/` applied by CI after approval). **Open:** App Service tier. |
 | Scripts | zsh | `emulate -L zsh`, `setopt err_exit no_unset pipe_fail`, `-n` and `-h` on anything that changes the system, idempotent, back up rather than overwrite. |
 
 ## 5. Data model
@@ -170,7 +170,7 @@ This repository is **public**. The owner's real data (imported or created later)
 ## 15. Open questions
 
 1. What the real export contains: notes, subtasks, attachments, list groups, ordering. (Decides `Step`, `ListGroup`, attachments and whether order can be recovered.)
-2. Infrastructure as code or portal-configured; App Service tier; whether the free Azure SQL offer is still available and suitable.
+2. App Service tier; whether the free Azure SQL offer is still available and suitable.
 3. Backup destination and retention.
 4. Edit versus delete conflict rule (proposed: edit wins).
 5. Sign-in behavior inside an installed iOS web app (spike).
