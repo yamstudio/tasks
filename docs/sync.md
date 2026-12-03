@@ -45,7 +45,7 @@ A clock value is `(wallMillis, counter, deviceId)`, compared in that order. A de
 | `set` or `create` of a child under a tombstoned parent, concurrently | The same rule: the parent is revived. |
 | `delete` of something already deleted | No-op. |
 | Operation for an unknown entity (non-`create`) | Rejected with a clear error; the client reports it in a "sync issues" list and keeps the operation for inspection, not silently dropped. |
-| Position (manual order) | Fractional-index strings, so inserting between two items changes one field on one item. Two devices picking the same position is tolerated; ties break by `Id`. |
+| Manual order | Not modeled (owner decision, 2026-12-03): lists and tasks have no manual order, so there is no position field to conflict. |
 
 No rule needs user interaction. Anything the rules reject appears in a visible sync-issues list rather than being discarded.
 

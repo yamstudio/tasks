@@ -1,12 +1,12 @@
 # Exporting from Microsoft To Do and importing into Tasks
 
-Status: draft v1, 2026-12-02. This is step zero and the only part with a deadline. Read [`design.md`](design.md) first, in particular "Data safety": the real export is personal data and **never** goes into this repository.
+Status: v2, 2026-12-03. The export is **done**; the importer is next. This was step zero and the only part with a deadline. Read [`design.md`](design.md) first, in particular "Data safety": the real export is personal data and **never** goes into this repository.
 
 ## 1. Context and timeline
 
 Microsoft announced on 2026-11-18/19 that To Do retires on 2027-06-30 ([Microsoft's announcement](https://support.microsoft.com/en-us/planner/to-do-to-planner); news coverage: [Office Watch](https://office-watch.com/2026/microsoft-to-do-retirement/), [MacRumors](https://www.macrumors.com/2026/11/20/microsoft-to-retire-to-do-apps/)). Reported details that matter here: Microsoft says it plans an export option (contents unknown), and says the underlying service and APIs retire on separate, later timelines. We do not depend on either. Plan:
 
-1. **Now:** register the app, take the first export, keep the raw JSON, and learn what the data contains.
+1. **Done (2026-12-03):** the app is registered, the first export is taken and kept, and the data was read (see section 7).
 2. Build the schema and importer against the real shape (with synthetic fixtures for tests).
 3. Before cutover: take a final export and run an incremental import.
 4. Aim to be fully off To Do well before the deadline; treat 2027-06-30 as the latest date, not the target.
@@ -25,7 +25,7 @@ Microsoft Graph To Do API, personal Microsoft account, delegated permission **`T
 
 Paging follows `@odata.nextLink`. Throttling (HTTP 429) is honored via `Retry-After`. All raw fields, including `@odata.*` annotations and unknown ones, are preserved untouched.
 
-Known gaps to **verify with the first export**, not assume: list groups (I do not believe Graph exposes them), manual task order within a list, smart lists such as "My Day" and "Planned" (derived, not stored), and whether time-of-day exists on due dates.
+Not exposed by the API (confirmed by the first export), and out of scope by owner decision: list groups, manual order, "My Day", list cosmetics, deleted tasks.
 
 ## 3. One-time setup (owner, interactive)
 
@@ -37,42 +37,31 @@ Done by the owner; Claude cannot sign in or apply for them.
 
 ## 4. The export script: `scripts/export-todo.zsh`
 
-Design constraints (shell conventions from `CLAUDE.md`): zsh with `emulate -L zsh` and `setopt err_exit no_unset pipe_fail`; `-h` help and `-n` dry run; idempotent; never overwrites existing exports; needs only `curl` and `jq` (checked with `$+commands[...]`, with a clear message if missing).
+A one-time tool, so deliberately **no automated tests**. Needs `curl`, `jq`, `sha256sum`, `awk`, `find`. Configuration, all outside the repo: `TASKS_CLIENT_ID` or `~/.config/tasks/export.env`; `TASKS_EXPORT_DIR` (default `~/.local/share/tasks/export`, refused if inside a git repository). `-n` dry run, `-h` help.
 
-**Behavior**
-1. Load the client id from the env file. Fail clearly if missing.
-2. Device-code flow against the `consumers`/common authority: request a device code, print the URL and code, poll for the token. The access token is held **in memory only**, never written to disk, never printed, never put in a command line visible to `ps` (headers passed via stdin or a private temp file with `chmod 600`, removed on exit via a trap).
-3. Create `${TASKS_EXPORT_DIR:-$HOME/.local/share/tasks/export}/<UTC timestamp>/` with mode `700`. Refuse to reuse an existing directory.
-4. Fetch lists, then for each list all tasks (including completed), then per task the checklist items and linked resources, and attachments only where `hasAttachments` is true. Write each response page verbatim as JSON (`lists.json`, `tasks-<n>.json`, and so on, named by index, **not** by list title, so names do not leak through the file system).
-5. Token expiry (about an hour): if a request returns 401 mid-run, re-run the device-code step and continue; the script is resumable by skipping files already written.
-6. `manifest.json`: tool version, start and end time, counts per kind, SHA-256 of every file. Counts only, no titles.
-7. Validate every file with `jq empty`, and make the export read-only (`chmod -R a-w` on files, directory stays `700`).
-8. Print a short **local** summary: counts of lists, tasks (open and completed), tasks with notes, with checklist items, with attachments, with recurrence, with reminders, with categories, starred, and the date range of `createdDateTime`. Aggregate numbers only. This feeds the open questions in `design.md`; the numbers stay on the owner's machine and are not committed or pasted into PRs.
-9. `-n` prints what would be done (endpoints, output location) and does not authenticate or write anything.
+- Device-code sign-in (`Tasks.Read`, read-only). The token is in memory only and goes to `curl` on stdin.
+- Fetches lists, tasks (completed included), checklist items, linked resources, and attachments where flagged, following paging. Writes every page verbatim into `<dir>/<UTC timestamp>.partial/`, then renames it when complete. File names carry no titles or ids: `lists.p001.json`, `L0001/tasks.p001.json`, `L0001/T0001.checklist.p001.json`, `.linked.`, `.attachments.`. There is no resume: an incomplete run stays `.partial`; run again.
+- Retries throttling and transient errors, signs in again once if the token expires, and never prints URLs, ids or bodies.
+- Writes `manifest.json` (aggregate summary and the SHA-256 of every file), validates the JSON, and makes files read-only. Verify before any conversion: `cd <export> && jq -r '.files[] | "\(.sha256)  \(.path)"' manifest.json | sha256sum -c --quiet`.
+- Prints the aggregate summary locally only: never paste or commit it.
 
-**Verification**
-- Run the export twice and diff the two (ignoring paging order and `lastModifiedDateTime` drift): the data should be stable.
-- Spot-check a few lists in the To Do app against the files, by hand.
-- Confirm the manifest hashes still match before any conversion.
-- There are no automated tests: this is a one-time tool. It is checked by running it and comparing against the app (counts and a few spot checks).
-
-**Raw JSON is the backup.** Back it up outside the working tree as well (encrypted copy somewhere private). Conversion only ever reads it.
+**Raw JSON is the backup.** Never modify it; the importer only reads it. Back it up outside the working tree as well (an encrypted copy somewhere private).
 
 ## 5. Mapping to Tasks
 
 | Graph | Tasks | Notes |
 |---|---|---|
 | list `displayName` | `TaskList.Name` | `wellknownListName` kept in import metadata only. |
-| list order | `TaskList.Position` | Order is probably not exposed; fall back to creation order of the oldest task and let the owner reorder once. |
 | task `title` | `TaskItem.Title` | |
-| `body` (`content`, `contentType`) | `Notes` | If HTML, convert to plain text deliberately and keep the original in the raw export. Check what the data contains first. |
-| `dueDateTime` | `DueDate` (date only) | Take the date in the task's own time zone. Report any with a meaningful time of day. |
+| `body` (`content`) | `Notes` | The export has plain text only. |
+| `dueDateTime` | `DueDate` (date only) | The export's due dates carry no time of day. |
 | `importance == high` | `Starred` | |
 | `status == completed` | `CompletedAt = completedDateTime` | |
-| `createdDateTime` | `CreatedAt` | Written explicitly, not insertion time. |
+| `createdDateTime` | `CreatedAt` | Written explicitly, not insertion time. For tasks migrated from Wunderlist this is the migration day (originals are lost); import as is and consider flagging them. |
 | `lastModifiedDateTime` | `UpdatedAt` | |
-| `checklistItems` | `Step` | If used at all. `checkedDateTime` to `CompletedAt`. |
-| `reminderDateTime`, `isReminderOn`, `recurrence`, `categories`, `linkedResources`, attachments | not modeled | Counted in the report. Preserved in the raw export. Revisit only if the counts justify it. |
+| `checklistItems` | `Step` | Almost unused; only if `Step` gets built. `checkedDateTime` to `CompletedAt`. |
+| `linkedResources` | appended to `Notes` | **Proposed**: a few tasks have links. |
+| `reminderDateTime`, `isReminderOn`, `recurrence`, `categories`, attachments | not modeled | Reminders exist in the data; the rest are unused. All are preserved in the raw export. |
 | Graph ids | `ImportMap` | Idempotent re-import and an incremental final import. |
 
 ## 6. The importer: `src/Importer`
@@ -85,6 +74,8 @@ Design constraints (shell conventions from `CLAUDE.md`): zsh with `emulate -L zs
 - Verification after a run: counts match the manifest, every Graph task id is in `ImportMap`, and a field-by-field comparison against the raw JSON passes for all rows. A random sample is shown to the owner locally for eyeballing.
 - Tests use synthetic exports shaped like the Graph payloads (invented titles, invented ids). Nothing real is ever a fixture.
 
-## 7. Decisions this unblocks
+## 7. What the first export showed (2026-12-03, general terms only)
 
-Once the first export exists, record the answers here (in general terms only) and update `design.md`: whether notes, subtasks, attachments and list groups are used; whether order can be recovered; how large the history is; whether any due date carries a time. Those decide the final shape of `Step`, `ListGroup` and the attachment question.
+Notes are plain text and used on a small share of tasks. Due dates carry no time of day. Subtasks are almost unused. Recurrence, categories and attachments are unused. Reminders are used but not modeled. A few tasks have linked resources. There is one very large list (mostly completed items) and a handful of small ones; the whole dataset is small for a database. Microsoft's import from Wunderlist stamped the migration day as the creation time of the migrated tasks, so their original creation times are gone, while completion times survive. The exact numbers stay on the owner's machine.
+
+Still to settle (see `design.md` section 15): whether to build subtasks, how to import linked resources, and how to flag tasks with the migration-day creation time. A final export and incremental import happen right before cutover.
