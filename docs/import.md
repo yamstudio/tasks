@@ -54,7 +54,7 @@ Design constraints (shell conventions from `CLAUDE.md`): zsh with `emulate -L zs
 - Run the export twice and diff the two (ignoring paging order and `lastModifiedDateTime` drift): the data should be stable.
 - Spot-check a few lists in the To Do app against the files, by hand.
 - Confirm the manifest hashes still match before any conversion.
-- Script tests run against a local fake Graph server serving synthetic pages (paging, a 429, an expired token), so no real account is needed in tests.
+- There are no automated tests: this is a one-time tool. It is checked by running it and comparing against the app (counts and a few spot checks).
 
 **Raw JSON is the backup.** Back it up outside the working tree as well (encrypted copy somewhere private). Conversion only ever reads it.
 
