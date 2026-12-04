@@ -1,25 +1,10 @@
 // @vitest-environment node
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
-import type { Core } from './core';
 import type { Device, World } from './testSupport';
+import { cores } from './testCores';
 import { createWorld, flag, guid, id, nothing, settle, testCore, text } from './testSupport';
-import { loadWasmCore } from './wasmCore';
 import type { WireState } from './wire';
-
-// The engine tests run against a small stand-in for the Core everywhere, and against the real WebAssembly build too
-// when it has been published locally (scripts/test-wasm.zsh or `dotnet publish src/Wasm -c Release`).
-const wasmDir =
-  process.env.TASKS_WASM_DIR ??
-  path.resolve(__dirname, '../../../../Wasm/bin/Release/net10.0-netwasm/publish/browser');
-const wasmEntry = path.join(wasmDir, 'TasksCore.node.mjs');
-const cores: [string, Core][] = [['stand-in core', testCore]];
-if (fs.existsSync(wasmEntry)) {
-  cores.push(['WebAssembly core', (await loadWasmCore(wasmEntry)).core]);
-}
 
 const LIST = guid('11111111', 1);
 const TASK = guid('22222222', 1);

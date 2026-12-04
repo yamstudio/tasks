@@ -16,6 +16,13 @@ export function createFakeApi() {
   const failures = new Map<string, Error>();
   const holds = new Map<string, Promise<void>>();
   const calls: string[] = [];
+  // Like the server: an edit to something missing, or to a task whose list is gone, is "not found".
+  const notFound = () => new Error('That item no longer exists.');
+  const liveTask = (taskId: string) => {
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task || !lists.some((l) => l.id === task.listId)) throw notFound();
+    return task;
+  };
 
   async function enter(method: string) {
     calls.push(method);
@@ -42,7 +49,8 @@ export function createFakeApi() {
     },
     async patchList(listId, patch) {
       await enter('patchList');
-      const list = lists.find((l) => l.id === listId)!;
+      const list = lists.find((l) => l.id === listId);
+      if (!list) throw notFound();
       if (patch.name != null) list.name = patch.name.trim();
       return { ...list };
     },
@@ -59,7 +67,12 @@ export function createFakeApi() {
         if (query.listId) rows = rows.filter((t) => t.listId === query.listId);
         if (query.completedOnly) rows = rows.filter((t) => t.completedAt !== null);
         else if (!query.includeCompleted) rows = rows.filter((t) => t.completedAt === null);
-        if (query.q) rows = rows.filter((t) => t.title.toLowerCase().includes(query.q!.toLowerCase()));
+        if (query.q) {
+          const needle = query.q.trim().toLowerCase();
+          rows = rows.filter(
+            (t) => t.title.toLowerCase().includes(needle) || (t.notes ?? '').toLowerCase().includes(needle),
+          );
+        }
         rows = [...rows].sort(compareTasks);
         const offset = query.offset ?? 0;
         const limit = query.limit ?? 500;
@@ -88,7 +101,7 @@ export function createFakeApi() {
     },
     async patchTask(taskId, patch) {
       await enter('patchTask');
-      const task = tasks.find((t) => t.id === taskId)!;
+      const task = liveTask(taskId);
       if (patch.title != null) task.title = patch.title.trim();
       if (patch.starred != null) task.starred = patch.starred;
       if (patch.listId != null) task.listId = patch.listId;
