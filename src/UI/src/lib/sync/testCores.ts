@@ -6,7 +6,7 @@ import { testCore } from './testSupport';
 import { loadWasmCore } from './wasmCore';
 
 // Tests run against a small stand-in for the Core everywhere, and against the real WebAssembly build too when it has
-// been published locally (scripts/test-wasm.zsh, or `dotnet publish src/Wasm -c Release` with a new enough SDK).
+// been published locally (`npm run wasm`, or scripts/publish-wasm.zsh).
 // Importing this needs Vitest's node environment: the module's digest check fails under jsdom.
 const wasmDir =
   process.env.TASKS_WASM_DIR ??
