@@ -18,3 +18,8 @@ output "export_client_id" {
   description = "Client id of the export app registration (TASKS_CLIENT_ID for scripts/export-todo.zsh)."
   value       = azuread_application.export.client_id
 }
+
+output "signin_client_id" {
+  description = "Client id of the sign-in app registration: the aad_client_id value for infra/ (TF_VARS)."
+  value       = azuread_application.web.client_id
+}

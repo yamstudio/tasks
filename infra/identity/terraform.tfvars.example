@@ -3,3 +3,7 @@ tenant_id               = "00000000-0000-0000-0000-000000000000"
 web_resource_group      = "<resource group>"
 tfstate_storage_account = "<state storage account>"
 app_owner_object_id     = "00000000-0000-0000-0000-000000000000"
+sql_server_name         = "<sql server name>"
+# false until infra/ has been applied once from the laptop; see docs/identities.md.
+app_layer_applied       = false
+web_url                 = "https://<web app name>.<App Service domain>"

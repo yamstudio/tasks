@@ -4,8 +4,8 @@ Two layers, two state files, two appliers. **Read `docs/identities.md` first.**
 
 | Directory | Manages | Applied by | State |
 |---|---|---|---|
-| `infra/identity/` | Entra app registrations (the export client and the CI identities; later the web sign-in app) and role assignments | the owner, from a laptop, rarely | container `tfstate-identity`, key `theseus-identity.tfstate` |
-| `infra/` (not yet created) | web app, its plan, the SQL server and database | the release workflow, after approval | container `tfstate`, key `theseus.tfstate` |
+| `infra/identity/` | Entra app registrations (the export client, the CI identities and the web sign-in app) and role assignments | the owner, from a laptop, rarely | container `tfstate-identity`, key `theseus-identity.tfstate` |
+| `infra/` | web app, its plan, the SQL server and database | the release workflow after approval (the very first apply by the owner from the laptop; see `docs/identities.md`) | container `tfstate`, key `theseus.tfstate` |
 
 Resource groups are created by hand and only read by Terraform.
 
@@ -45,5 +45,5 @@ Read the plan before anything else, apply only when you are sure, and do not pas
 
 ## In CI
 
-`ci.yml`, job `terraform`: `terraform fmt -check` and `validate` with no backend and no credentials. A read-only plan job
-and the release apply job come with the app layer.
+`ci.yml`, job `terraform`: `terraform fmt -check` and `validate` of both layers, with no backend and no credentials. The
+read-only plan job and the release apply job are not written yet.
