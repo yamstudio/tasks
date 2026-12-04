@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const publish = process.env.TASKS_WASM_DIR ?? path.join(root, 'src/Wasm/bin/Release/net11.0-netwasm/publish');
-const { open } = await import(pathToFileURL(path.join(publish, 'browser/TasksCore.node.mjs')).href);
+const { open } = await import(pathToFileURL(path.join(publish, 'browser/TheseusCore.node.mjs')).href);
 const core = await open();
 const { vectors } = JSON.parse(fs.readFileSync(path.join(root, 'tests/vectors/apply.json'), 'utf8'));
 

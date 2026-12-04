@@ -3,8 +3,8 @@
     <OutputType>JsModule</OutputType>
     <NetWasmJavaScriptHosts>page;node</NetWasmJavaScriptHosts>
     <TargetFramework>net11.0-netwasm</TargetFramework>
-    <AssemblyName>TasksCore</AssemblyName>
-    <RootNamespace>Tasks.Wasm</RootNamespace>
+    <AssemblyName>TheseusCore</AssemblyName>
+    <RootNamespace>YamStudio.Theseus.Wasm</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- The netwasm target framework is separate from net11.0, so Core's sources are compiled in directly. -->

@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace Tasks.WebApi.Tests.Api;
+namespace YamStudio.Theseus.WebApi.Tests.Api;
 
 /// <summary>
 /// The API's OpenAPI document is committed as <c>src/WebApi/openapi.json</c>; the TypeScript client is generated from
@@ -16,13 +16,13 @@ public sealed class OpenApiSpecTests(WebApplicationFactory<Program> factory) : I
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "Tasks.slnx")))
+            if (File.Exists(Path.Combine(dir.FullName, "Theseus.slnx")))
             {
                 return Path.Combine(dir.FullName, "src", "WebApi", "openapi.json");
             }
         }
 
-        throw new FileNotFoundException("Tasks.slnx not found above the test binaries.");
+        throw new FileNotFoundException("Theseus.slnx not found above the test binaries.");
     }
 
     [Fact]

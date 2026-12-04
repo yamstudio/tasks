@@ -1,7 +1,7 @@
 import type { Core } from './core';
 import type { ApplyResult } from './wire';
 
-/** The shape of the module NetWasm generates for `src/Wasm` (see `TasksCore.d.mts` in its publish output). */
+/** The shape of the module NetWasm generates for `src/Wasm` (see `TheseusCore.d.mts` in its publish output). */
 interface WasmModule {
   apply(stateJson: string | null, opJson: string, nowMillis: number): string;
   tick(lastClock: string, deviceId: string, nowMillis: number): string;
@@ -14,8 +14,8 @@ export interface WasmLoaded {
 }
 
 /**
- * Opens the WebAssembly core. `moduleUrl` is the `TasksCore.mjs` that `npm run wasm` copies next to the app (or
- * `TasksCore.node.mjs` under Node). The module is imported by URL at run time, so the bundler never sees it.
+ * Opens the WebAssembly core. `moduleUrl` is the `TheseusCore.mjs` that `npm run wasm` copies next to the app (or
+ * `TheseusCore.node.mjs` under Node). The module is imported by URL at run time, so the bundler never sees it.
  */
 export async function loadWasmCore(moduleUrl: string): Promise<WasmLoaded> {
   const started = performance.now();

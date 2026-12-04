@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Tasks.WebApi.Data.Migrations
+namespace YamStudio.Theseus.WebApi.Data.Migrations
 {
     /// <inheritdoc />
     public partial class ServerClock : Migration

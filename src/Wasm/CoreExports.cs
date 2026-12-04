@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices.JavaScript;
 
-using Tasks.Core.Sync;
+using YamStudio.Theseus.Core.Sync;
 
-namespace Tasks.Wasm;
+namespace YamStudio.Theseus.Wasm;
 
 /// <summary>
 /// The sync core as the browser sees it: strings in, strings out (the JSON of <see cref="SyncJson"/>).

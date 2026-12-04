@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/YamStudio.Theseus.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Importer/">
+    <Project Path="src/Importer/YamStudio.Theseus.Importer.csproj" />
+  </Folder>
+  <Folder Name="/src/WebApi/">
+    <Project Path="src/WebApi/YamStudio.Theseus.WebApi.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Core.Tests/">
+    <Project Path="tests/Core.Tests/YamStudio.Theseus.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/WebApi.Tests/">
+    <Project Path="tests/WebApi.Tests/YamStudio.Theseus.WebApi.Tests.csproj" />
+  </Folder>
+</Solution>

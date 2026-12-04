@@ -3,12 +3,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Data;
 
-using EntityState = Tasks.Core.Sync.EntityState;
+using EntityState = YamStudio.Theseus.Core.Sync.EntityState;
 
-namespace Tasks.WebApi.Api;
+namespace YamStudio.Theseus.WebApi.Api;
 
 /// <summary>
 /// <c>POST /api/sync</c> (docs/sync.md section 4): a device sends the operations it has not seen acknowledged and the

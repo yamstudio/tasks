@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Importer;
-using Tasks.WebApi.Data;
-using Tasks.WebApi.Tests.Data;
+using YamStudio.Theseus.Importer;
+using YamStudio.Theseus.WebApi.Data;
+using YamStudio.Theseus.WebApi.Tests.Data;
 
-namespace Tasks.WebApi.Tests.Import;
+namespace YamStudio.Theseus.WebApi.Tests.Import;
 
 public sealed class ImportTests : IClassFixture<TestDatabase>
 {

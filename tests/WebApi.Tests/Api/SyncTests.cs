@@ -5,11 +5,11 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Api;
-using Tasks.WebApi.Tests.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Api;
+using YamStudio.Theseus.WebApi.Tests.Data;
 
-namespace Tasks.WebApi.Tests.Api;
+namespace YamStudio.Theseus.WebApi.Tests.Api;
 
 public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {

@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace Tasks.Core.Safety;
+namespace YamStudio.Theseus.Core.Safety;
 
 /// <summary>
 /// Refuses database connection strings that point anywhere but this machine, so a development tool

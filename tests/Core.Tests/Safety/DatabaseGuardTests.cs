@@ -1,6 +1,6 @@
-using Tasks.Core.Safety;
+using YamStudio.Theseus.Core.Safety;
 
-namespace Tasks.Core.Tests.Safety;
+namespace YamStudio.Theseus.Core.Tests.Safety;
 
 public sealed class DatabaseGuardTests
 {

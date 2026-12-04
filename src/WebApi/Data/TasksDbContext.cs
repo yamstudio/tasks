@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Tasks.WebApi.Data;
+namespace YamStudio.Theseus.WebApi.Data;
 
 /// <summary>
 /// The database. Every write that touches a <see cref="SyncEntity"/> gets a fresh <c>Seq</c> from the

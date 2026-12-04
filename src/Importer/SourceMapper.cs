@@ -1,8 +1,8 @@
 using System.Globalization;
 
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.Importer;
+namespace YamStudio.Theseus.Importer;
 
 /// <summary>Pure mapping from the converted Graph shapes to our columns (docs/import.md section 5).</summary>
 public static class SourceMapper

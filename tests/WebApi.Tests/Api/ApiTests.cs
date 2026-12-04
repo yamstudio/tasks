@@ -6,11 +6,11 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Data;
-using Tasks.WebApi.Tests.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Data;
+using YamStudio.Theseus.WebApi.Tests.Data;
 
-namespace Tasks.WebApi.Tests.Api;
+namespace YamStudio.Theseus.WebApi.Tests.Api;
 
 public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
@@ -208,7 +208,7 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Equal(EntityWriter_ServerDevice, serverClock.DeviceId);
     }
 
-    private static readonly Guid EntityWriter_ServerDevice = Tasks.WebApi.Api.EntityWriter.ServerDevice;
+    private static readonly Guid EntityWriter_ServerDevice = YamStudio.Theseus.WebApi.Api.EntityWriter.ServerDevice;
 
     private async Task<long> SeqOfAsync(Guid taskId)
     {

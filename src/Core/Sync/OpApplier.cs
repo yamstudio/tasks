@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 public readonly record struct ApplyContext(long NowMillis, long MaxFutureDriftMillis = ApplyContext.DefaultMaxDriftMillis)
 {

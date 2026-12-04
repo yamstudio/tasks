@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 /// <summary>
 /// The <c>Clocks</c> column: a JSON object of field name to clock string, plus <c>_life</c> for the entity's

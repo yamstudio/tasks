@@ -3,9 +3,9 @@ using System.Collections.Immutable;
 using FsCheck;
 using FsCheck.Fluent;
 
-using Tasks.Core.Sync;
+using YamStudio.Theseus.Core.Sync;
 
-namespace Tasks.Core.Tests.Sync;
+namespace YamStudio.Theseus.Core.Tests.Sync;
 
 /// <summary>
 /// Property tests (docs/sync.md section 10): whatever one to three devices do, in whatever order the operations

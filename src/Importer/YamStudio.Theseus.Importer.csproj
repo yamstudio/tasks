@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\WebApi\YamStudio.Theseus.WebApi.csproj" />
+    <ProjectReference Include="..\Core\YamStudio.Theseus.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>YamStudio.Theseus.Importer.Entry</StartupObject>
+  </PropertyGroup>
+
+</Project>

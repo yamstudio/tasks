@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Core\Tasks.Core.csproj" />
+    <ProjectReference Include="..\..\src\Core\YamStudio.Theseus.Core.csproj" />
   </ItemGroup>
 
 </Project>

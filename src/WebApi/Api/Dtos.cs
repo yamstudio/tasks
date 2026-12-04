@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.WebApi.Api;
+namespace YamStudio.Theseus.WebApi.Api;
 
 public sealed record ListDto(Guid Id, string Name, DateTime CreatedAt, DateTime UpdatedAt)
 {

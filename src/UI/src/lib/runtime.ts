@@ -23,7 +23,7 @@ export interface Runtime {
 }
 
 /** Where `npm run wasm` puts the WebAssembly core, relative to the app. */
-const CORE_URL = `${import.meta.env.BASE_URL}core/TasksCore.mjs`;
+const CORE_URL = `${import.meta.env.BASE_URL}core/TheseusCore.mjs`;
 
 /**
  * Starts the app's data layer: the WebAssembly core, the IndexedDB storage and the sync engine, with the store reading

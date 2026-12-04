@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 /// <summary>
 /// Hybrid logical clock value: wall milliseconds, a counter for events within the same millisecond, and the

@@ -61,6 +61,7 @@ Verified on WSL2 Arch:
 
 ## Conventions
 - Shell: idiomatic zsh. Shebang `#!/usr/bin/env zsh`, then `emulate -L zsh` and `setopt err_exit no_unset pipe_fail`. Use `zparseopts`, `$+commands[cmd]`, `print -u2`; `if` blocks, not `[[ ]] && cmd`; no `which`, no `echo` flags, no backticks; do not name variables after zsh specials. Anything that changes the system is idempotent, backs up rather than overwrites, and supports `-n` (dry run) and `-h`. Check syntax with `zsh -n`.
+- **Theseus vs Tasks.** `Theseus` is the codename: the identity of code and infrastructure (C# root namespace `YamStudio.Theseus.<Project>`, project and assembly names, the solution `Theseus.slnx`, the WASM module `TheseusCore`, Azure resources and identities `theseus-<purpose>`). `Tasks` is the product and its domain: the UI title and manifest, the `Task` entity, `DbSet<Task>`/`TasksDbContext`, table names, the IndexedDB name, `TASKS_*` environment variables, `~/.config/tasks`, scratch database names. Never use `Tasks` as a namespace: it clashes with `System.Threading.Tasks` and the entity names.
 - Tests for logic in the same change as the code.
 - Keep the sync layer small and pure; no features beyond `docs/sync.md` in it.
 - Do not mention other personal projects in this repo.

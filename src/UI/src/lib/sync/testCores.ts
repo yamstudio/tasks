@@ -11,7 +11,7 @@ import { loadWasmCore } from './wasmCore';
 const wasmDir =
   process.env.TASKS_WASM_DIR ??
   path.resolve(__dirname, '../../../../Wasm/bin/Release/net11.0-netwasm/publish/browser');
-const wasmEntry = path.join(wasmDir, 'TasksCore.node.mjs');
+const wasmEntry = path.join(wasmDir, 'TheseusCore.node.mjs');
 
 export const cores: [string, Core][] = [['stand-in core', testCore]];
 if (fs.existsSync(wasmEntry)) {

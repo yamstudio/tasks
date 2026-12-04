@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using Tasks.Core.Sync;
+using YamStudio.Theseus.Core.Sync;
 
-namespace Tasks.Core.Tests.Sync;
+namespace YamStudio.Theseus.Core.Tests.Sync;
 
 /// <summary>
 /// Runs <c>tests/vectors/apply.json</c> through the C# core. The WebAssembly build runs the same file

@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Data;
 
-using EntityState = Tasks.Core.Sync.EntityState;
+using EntityState = YamStudio.Theseus.Core.Sync.EntityState;
 
-namespace Tasks.WebApi.Api;
+namespace YamStudio.Theseus.WebApi.Api;
 
 public enum WriteOutcome
 {

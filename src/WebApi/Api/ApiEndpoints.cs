@@ -3,10 +3,10 @@ using System.Collections.Immutable;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Sync;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Sync;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.WebApi.Api;
+namespace YamStudio.Theseus.WebApi.Api;
 
 /// <summary>
 /// Stage 1 REST (docs/design.md section 6). <c>GET /api/tasks</c> lists open tasks by default, <c>includeCompleted</c> adds the completed ones, <c>completedOnly</c> returns just those (newest first), so a client can page through them without knowing how many tasks are open.

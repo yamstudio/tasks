@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 
-using Tasks.Core.Sync;
+using YamStudio.Theseus.Core.Sync;
 
-namespace Tasks.WebApi.Data;
+namespace YamStudio.Theseus.WebApi.Data;
 
 /// <summary>Converts between database rows and the Core's <see cref="EntityState"/>, so REST and sync share one set of rules.</summary>
 public static class RowMapper
