@@ -35,6 +35,6 @@ variable "aad_client_id" {
 
 variable "app_service_sku" {
   type        = string
-  description = "App Service plan SKU. F1 is free but needs free-tier quota in the region (a new subscription may have none) and has no always-on; B1 is the paid fallback. Windows B1 costs about four times Linux B1."
-  default     = "F1"
+  description = "App Service plan SKU (Linux). B1 is the default. F1 is free but needs free-tier quota (a new subscription may have none) and has no always-on."
+  default     = "B1"
 }

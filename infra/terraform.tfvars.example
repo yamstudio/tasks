@@ -6,6 +6,5 @@ sql_admin_login     = "<owner's Entra login>"
 sql_admin_object_id = "00000000-0000-0000-0000-000000000000"
 # Output signin_client_id of infra/identity.
 aad_client_id = "00000000-0000-0000-0000-000000000000"
-# Optional. F1 (the default) needs free-tier quota, which a new subscription may not have: the apply then fails with
-# "additional quota" (after the SQL resources are created; re-running is safe). Then use a paid SKU such as "B1".
-# app_service_sku = "F1"
+# Optional; B1 (Linux, paid) is the default. "F1" is free but needs free-tier quota, which a new subscription may not have.
+# app_service_sku = "B1"

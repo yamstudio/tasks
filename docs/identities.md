@@ -109,9 +109,9 @@ resources that exist, so the first time goes in three steps.
 2. **App layer, once, from the laptop.** In `infra/`, copy `terraform.tfvars.example` and `backend.hcl.example`, fill them in
    (`aad_client_id` is the output above; the SQL admin is you), `terraform init -backend-config=backend.hcl`,
    `terraform plan`, read it, `terraform apply`. It creates the plan, web app, SQL server (Entra-only), firewall rule for Azure
-   services and the database. A new subscription may have no free-tier (F1) quota (in any region); the
-   apply then fails with "additional quota" after the SQL parts are already created (re-running is safe). Set
-   `app_service_sku = "B1"` in `infra/terraform.tfvars` and apply again.
+   services and the database. The plan is Linux B1 (about a quarter of Windows B1's price; this app needs nothing
+   Windows-only). The free tier (F1) is not the default because a new subscription may have no F1 quota, in which case the
+   apply fails with "additional quota" after the SQL parts are created (re-running is safe).
 3. **Identity layer, part two.** Set `app_layer_applied = true` in `infra/identity/terraform.tfvars`, `plan`, `apply`:
    it creates the custom firewall-rule role and the grants on the plan, web app and SQL server.
 4. **Database users** (manual: Terraform cannot create SQL users and the server is Entra-only). In the Azure portal's query
