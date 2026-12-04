@@ -81,7 +81,7 @@ Every synced table has the same bookkeeping columns:
 ```
 TaskList 1 ──< TaskItem 1 ──< Step
 
-Meta          one row: Seq counter, schema version   (no relations)
+Meta          one row: Seq counter, schema version, server clock   (no relations)
 AppliedOp     OpId, DeviceId, AppliedAt              (no FK; idempotency log)
 ImportMap     EntityId (key), Kind + SourceId unique (soft pointer to any entity)
 ```
@@ -112,7 +112,12 @@ A SQL sequence would break the cursor: a transaction can take Seq 5, a second ta
 
 ## 6. API
 
-Stage 1 (online): plain REST under `/api`, shaped like the entities: list, create, `PATCH` (partial update), delete (tombstone) for lists and tasks (and steps if kept), plus `GET /api/tasks?listId=&includeCompleted=&q=`. A `PATCH` is applied by the same core code as a sync operation, so there is one set of rules, not two.
+Stage 1 (online): plain REST under `/api`, implemented in `src/WebApi/Api`: lists (`/api/lists`), tasks (`/api/tasks`) and steps (`POST /api/tasks/{id}/steps`, `/api/steps/{id}`), each with get, create, `PATCH` and delete (tombstone). `GET /api/tasks?listId=&includeCompleted=&q=&limit=&offset=` returns `{ items, hasMore }`: open tasks first, completed ones (only with `includeCompleted=true`) newest first. A tombstoned entity, and the children of one, read as 404.
+
+- **One rules path.** Every write is turned into Core operations (create, one set per field, delete) and applied by `OpApplier`, through `RowMapper` (rows to `EntityState` and back) inside `BeginSerializedWriteAsync`. Rejections are 400 problem details named after the Core's reason; a missing parent in a body is `Invalid reference`.
+- **`PATCH` is JSON Merge Patch.** An absent property is left alone; a property that is present, even as `null`, is written (`"dueDate": null` clears it). An empty patch writes nothing and takes no `Seq`.
+- **Server clock.** A REST call has no client clock, so the server stamps one. It lives in `Meta.ServerClock` (never goes backwards, advanced inside the write transaction) and is first moved past every clock already stored on the entity being edited, so an edit made through the API is never silently lost to a device whose clock runs fast. The server's clocks use a fixed device id (`EntityWriter.ServerDevice`).
+- **Contract.** The API's OpenAPI document is committed as `src/WebApi/openapi.json`, and a test fails when the API drifts from it (`UPDATE_OPENAPI=1` rewrites it). The TypeScript client is generated from that file (oazapfts and `fetch`; the UI that uses it comes later) and is not committed. `/api/sync` is not generated: its wire format is `Core/Sync/SyncJson.cs` and the shared vectors.
 
 Stage 2 (offline): `POST /api/sync` with `{ deviceId, cursor, ops[] }`, returning `{ results[], changes[], cursor }`. Details in [`sync.md`](sync.md).
 

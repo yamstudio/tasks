@@ -56,7 +56,7 @@ public sealed class TaskStep : SyncEntity
     public DateTime? CompletedAt { get; set; }
 }
 
-/// <summary>Single row: the <c>Seq</c> counter and the schema version served to clients.</summary>
+/// <summary>Single row: the <c>Seq</c> counter, the schema version served to clients, and the server's own clock.</summary>
 public sealed class Meta
 {
     public int Id { get; set; } = 1;
@@ -64,6 +64,12 @@ public sealed class Meta
     public long Seq { get; set; }
 
     public int SchemaVersion { get; set; } = 1;
+
+    /// <summary>
+    /// The last clock the server stamped on an edit that came through REST (which carries no client clock), as a
+    /// <c>Hlc</c> string; empty until the first one. Advanced inside the write transaction, so it never goes backwards.
+    /// </summary>
+    public string ServerClock { get; set; } = "";
 }
 
 /// <summary>Idempotency record for sync operations.</summary>

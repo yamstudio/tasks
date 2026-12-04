@@ -73,6 +73,13 @@ namespace Tasks.WebApi.Data.Migrations
                     b.Property<long>("Seq")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ServerClock")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasDefaultValue("");
+
                     b.HasKey("Id");
 
                     b.ToTable("Meta", null, t =>
@@ -85,7 +92,8 @@ namespace Tasks.WebApi.Data.Migrations
                         {
                             Id = 1,
                             SchemaVersion = 1,
-                            Seq = 0L
+                            Seq = 0L,
+                            ServerClock = ""
                         });
                 });
 

@@ -1,0 +1,216 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+
+using Tasks.Core.Sync;
+using Tasks.WebApi.Data;
+using Tasks.WebApi.Tests.Data;
+
+namespace Tasks.WebApi.Tests.Api;
+
+public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
+{
+    private static readonly Guid Phone = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+
+    private readonly TestDatabase database;
+    private readonly WebApplicationFactory<Program> factory;
+    private HttpClient client = null!;
+
+    public ApiTests(TestDatabase database)
+    {
+        this.database = database;
+        factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("TASKS_DB_CONNECTION", database.ConnectionString));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync()
+    {
+        client = factory.CreateClient();
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        client.Dispose();
+        await factory.DisposeAsync();
+    }
+
+    private async Task<JsonElement> SendAsync(HttpMethod method, string url, string? json, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        if (json is not null)
+        {
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        using var response = await client.SendAsync(request, Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(expected == response.StatusCode, $"{method} {url}: expected {(int)expected}, got {(int)response.StatusCode}: {body}");
+        return body.Length > 0 && body[0] is '{' or '[' ? JsonDocument.Parse(body).RootElement.Clone() : default;
+    }
+
+    private async Task<Guid> NewListAsync(string name = "Errands") =>
+        (await SendAsync(HttpMethod.Post, "/api/lists", $$"""{"name":"{{name}}"}""", HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+    private async Task<JsonElement> NewTaskAsync(Guid listId, string title = "Water the plants", string extra = "") =>
+        await SendAsync(HttpMethod.Post, "/api/tasks", $$"""{"listId":"{{listId}}","title":"{{title}}"{{extra}}}""", HttpStatusCode.Created);
+
+    [Fact]
+    public async Task A_list_can_be_created_read_renamed_and_deleted()
+    {
+        var id = await NewListAsync("  Errands ");
+
+        var read = await SendAsync(HttpMethod.Get, $"/api/lists/{id}", null, HttpStatusCode.OK);
+        Assert.Equal("Errands", read.GetProperty("name").GetString()); // trimmed by the Core
+        var renamed = await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", """{"name":"Chores"}""", HttpStatusCode.OK);
+        Assert.Equal("Chores", renamed.GetProperty("name").GetString());
+        await SendAsync(HttpMethod.Delete, $"/api/lists/{id}", null, HttpStatusCode.NoContent);
+
+        await SendAsync(HttpMethod.Get, $"/api/lists/{id}", null, HttpStatusCode.NotFound);
+        await SendAsync(HttpMethod.Delete, $"/api/lists/{id}", null, HttpStatusCode.NotFound);
+        Assert.DoesNotContain(
+            (await SendAsync(HttpMethod.Get, "/api/lists", null, HttpStatusCode.OK)).EnumerateArray(),
+            l => l.GetProperty("id").GetGuid() == id);
+    }
+
+    [Fact]
+    public async Task A_patch_writes_only_the_properties_it_names_and_null_clears()
+    {
+        var list = await NewListAsync();
+        var task = await NewTaskAsync(list, "Water the plants", ",\"notes\":\"Fern first\",\"dueDate\":\"2027-03-09\"");
+        var id = task.GetProperty("id").GetGuid();
+
+        var starred = await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"starred":true}""", HttpStatusCode.OK);
+        Assert.True(starred.GetProperty("starred").GetBoolean());
+        Assert.Equal("Fern first", starred.GetProperty("notes").GetString()); // absent: untouched
+        Assert.Equal("2027-03-09", starred.GetProperty("dueDate").GetString());
+
+        var cleared = await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"dueDate":null}""", HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("dueDate").ValueKind); // present and null: cleared
+        Assert.Equal("Water the plants", cleared.GetProperty("title").GetString());
+        Assert.True(cleared.GetProperty("starred").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Completing_sets_a_time_and_reopening_clears_it()
+    {
+        var id = (await NewTaskAsync(await NewListAsync())).GetProperty("id").GetGuid();
+
+        var done = await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"completedAt":"2026-12-01T10:00:00.5+02:00"}""", HttpStatusCode.OK);
+        var reopened = await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"completedAt":null}""", HttpStatusCode.OK);
+
+        Assert.Equal(new DateTime(2026, 12, 1, 8, 0, 0, 500, DateTimeKind.Utc), done.GetProperty("completedAt").GetDateTime().ToUniversalTime());
+        Assert.Equal(JsonValueKind.Null, reopened.GetProperty("completedAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task Invalid_input_is_a_400_problem_and_changes_nothing()
+    {
+        var list = await NewListAsync();
+
+        var empty = await SendAsync(HttpMethod.Post, "/api/tasks", $$"""{"listId":"{{list}}","title":"   "}""", HttpStatusCode.BadRequest);
+        var noList = await SendAsync(HttpMethod.Post, "/api/tasks", $$"""{"listId":"{{Guid.NewGuid()}}","title":"Orphan"}""", HttpStatusCode.BadRequest);
+        var task = (await NewTaskAsync(list)).GetProperty("id").GetGuid();
+        var nullTitle = await SendAsync(HttpMethod.Patch, $"/api/tasks/{task}", """{"title":null}""", HttpStatusCode.BadRequest);
+
+        Assert.Equal("InvalidValue", empty.GetProperty("title").GetString());
+        Assert.Equal("Invalid reference", noList.GetProperty("title").GetString());
+        Assert.Equal("InvalidValue", nullTitle.GetProperty("title").GetString());
+        Assert.Equal("Water the plants", (await SendAsync(HttpMethod.Get, $"/api/tasks/{task}", null, HttpStatusCode.OK)).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Open_tasks_are_listed_first_and_completed_ones_only_on_request()
+    {
+        var list = await NewListAsync();
+        var open = (await NewTaskAsync(list, "Open one")).GetProperty("id").GetGuid();
+        var done = (await NewTaskAsync(list, "Done one")).GetProperty("id").GetGuid();
+        await SendAsync(HttpMethod.Patch, $"/api/tasks/{done}", """{"completedAt":"2026-12-01T10:00:00Z"}""", HttpStatusCode.OK);
+
+        var defaults = await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}", null, HttpStatusCode.OK);
+        var all = await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}&includeCompleted=true", null, HttpStatusCode.OK);
+        var page = await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}&includeCompleted=true&limit=1", null, HttpStatusCode.OK);
+        var found = await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}&includeCompleted=true&q=done", null, HttpStatusCode.OK);
+
+        Assert.Equal([open], defaults.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+        Assert.Equal([open, done], all.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+        Assert.False(all.GetProperty("hasMore").GetBoolean());
+        Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.True(page.GetProperty("hasMore").GetBoolean());
+        Assert.Equal([done], found.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task Steps_belong_to_a_task_and_vanish_with_it()
+    {
+        var list = await NewListAsync();
+        var task = (await NewTaskAsync(list)).GetProperty("id").GetGuid();
+
+        var step = await SendAsync(HttpMethod.Post, $"/api/tasks/{task}/steps", """{"title":"Fern"}""", HttpStatusCode.Created);
+        var stepId = step.GetProperty("id").GetGuid();
+        await SendAsync(HttpMethod.Patch, $"/api/steps/{stepId}", """{"completedAt":"2026-12-01T10:00:00Z"}""", HttpStatusCode.OK);
+        var steps = await SendAsync(HttpMethod.Get, $"/api/tasks/{task}/steps", null, HttpStatusCode.OK);
+        await SendAsync(HttpMethod.Post, $"/api/tasks/{Guid.NewGuid()}/steps", """{"title":"Lost"}""", HttpStatusCode.NotFound);
+        await SendAsync(HttpMethod.Delete, $"/api/lists/{list}", null, HttpStatusCode.NoContent);
+
+        Assert.Equal(JsonValueKind.String, steps[0].GetProperty("completedAt").ValueKind);
+        await SendAsync(HttpMethod.Get, $"/api/tasks/{task}", null, HttpStatusCode.NotFound); // hidden with its list
+        await SendAsync(HttpMethod.Get, $"/api/tasks/{task}/steps", null, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Each_write_gets_a_new_Seq_and_an_empty_patch_does_not()
+    {
+        var id = (await NewTaskAsync(await NewListAsync())).GetProperty("id").GetGuid();
+        var before = await SeqOfAsync(id);
+
+        await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", "{}", HttpStatusCode.OK);
+        var afterEmpty = await SeqOfAsync(id);
+        await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"starred":true}""", HttpStatusCode.OK);
+        var afterEdit = await SeqOfAsync(id);
+
+        Assert.Equal(before, afterEmpty);
+        Assert.True(afterEdit > before);
+    }
+
+    [Fact]
+    public async Task A_rest_edit_beats_a_future_dated_stored_edit_and_the_server_clock_moves_past_it()
+    {
+        var list = await NewListAsync();
+        var id = (await NewTaskAsync(list, "From the phone")).GetProperty("id").GetGuid();
+        var future = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeMilliseconds();
+        await using (var db = database.CreateContext())
+        {
+            // A phone whose clock runs ten minutes fast has already synced a title edit.
+            var row = await db.Tasks.SingleAsync(t => t.Id == id, Ct);
+            var state = RowMapper.ToState(row);
+            var phoneEdit = OpApplier.Apply(
+                state,
+                Op.Set(Guid.NewGuid(), Phone, new Hlc(future, 0, Phone), 0, EntityKind.Task, id, Field.Title, FieldValue.Of("Phone title")),
+                new ApplyContext(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            RowMapper.Write(row, phoneEdit.State!);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var edited = await SendAsync(HttpMethod.Patch, $"/api/tasks/{id}", """{"title":"From the web"}""", HttpStatusCode.OK);
+
+        Assert.Equal("From the web", edited.GetProperty("title").GetString()); // not silently lost
+        await using var read = database.CreateContext();
+        var serverClock = Hlc.Parse((await read.Meta.SingleAsync(Ct)).ServerClock);
+        Assert.True(serverClock.WallMillis >= future);
+        Assert.Equal(EntityWriter_ServerDevice, serverClock.DeviceId);
+    }
+
+    private static readonly Guid EntityWriter_ServerDevice = Tasks.WebApi.Api.EntityWriter.ServerDevice;
+
+    private async Task<long> SeqOfAsync(Guid taskId)
+    {
+        await using var db = database.CreateContext();
+        return await db.Tasks.Where(t => t.Id == taskId).Select(t => t.Seq).SingleAsync(Ct);
+    }
+}
