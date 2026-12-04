@@ -35,7 +35,7 @@ public sealed record TaskPage(IReadOnlyList<TaskDto> Items, bool HasMore);
 
 public sealed record CreateListRequest(string Name);
 
-public sealed record CreateTaskRequest(Guid ListId, string Title, string? Notes, DateOnly? DueDate, bool? Starred);
+public sealed record CreateTaskRequest(Guid ListId, string Title, string? Notes = null, DateOnly? DueDate = null, bool? Starred = null);
 
 public sealed record CreateStepRequest(string Title);
 

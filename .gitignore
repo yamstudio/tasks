@@ -33,3 +33,10 @@ obj/
 node_modules/
 dist/
 coverage/
+
+# Generated TypeScript API client (from src/WebApi/openapi.json)
+src/UI/src/lib/api/generated.ts
+
+# Playwright output (traces and screenshots can contain whatever the app showed)
+test-results/
+playwright-report/

@@ -197,6 +197,13 @@
             }
           },
           {
+            "name": "completedOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {
@@ -547,10 +554,7 @@
       "CreateTaskRequest": {
         "required": [
           "listId",
-          "title",
-          "notes",
-          "dueDate",
-          "starred"
+          "title"
         ],
         "type": "object",
         "properties": {
