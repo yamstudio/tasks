@@ -1,0 +1,193 @@
+using System.Collections.Immutable;
+
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+using Tasks.Core.Sync;
+using Tasks.WebApi.Data;
+
+namespace Tasks.WebApi.Api;
+
+/// <summary>
+/// Stage 1 REST (docs/design.md section 6). Every write goes through <see cref="EntityWriter"/> and so through the
+/// Core's rules. Deleting tombstones; a tombstoned entity, and the children of one, read as not found.
+/// </summary>
+public static class ApiEndpoints
+{
+    private const int DefaultLimit = 500;
+    private const int MaxLimit = 5000;
+
+    public static void MapApi(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var api = app.MapGroup("/api");
+        MapLists(api.MapGroup("/lists").WithTags("Lists"));
+        MapTasks(api.MapGroup("/tasks").WithTags("Tasks"));
+        MapSteps(api.MapGroup("/steps").WithTags("Steps"));
+    }
+
+    private static void MapLists(RouteGroupBuilder g)
+    {
+        g.MapGet("/", async (TasksDbContext db, CancellationToken ct) =>
+            TypedResults.Ok((await db.Lists.AsNoTracking().Where(l => l.DeletedAt == null).OrderBy(l => l.Name).ThenBy(l => l.Id).ToListAsync(ct))
+                .Select(ListDto.From).ToList()))
+            .WithName("GetLists");
+
+        g.MapGet("/{id:guid}", async Task<Results<Ok<ListDto>, NotFound>> (Guid id, TasksDbContext db, CancellationToken ct) =>
+            await db.Lists.AsNoTracking().SingleOrDefaultAsync(l => l.Id == id && l.DeletedAt == null, ct) is { } list
+                ? TypedResults.Ok(ListDto.From(list))
+                : TypedResults.NotFound())
+            .WithName("GetList");
+
+        g.MapPost("/", async Task<Results<Created<ListDto>, ProblemHttpResult>> (CreateListRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var id = Guid.NewGuid();
+            var result = await writer.CreateAsync(EntityKind.List, id, Fields((Field.Name, Values.Text(body.Name))), ct);
+            return result.Outcome == WriteOutcome.Ok
+                ? TypedResults.Created($"/api/lists/{id}", ListDto.From((TaskList)result.Row!))
+                : Problem(result);
+        }).WithName("CreateList");
+
+        g.MapPatch("/{id:guid}", async Task<Results<Ok<ListDto>, NotFound, ProblemHttpResult>> (Guid id, PatchListRequest body, EntityWriter writer, TasksDbContext db, CancellationToken ct) =>
+        {
+            var result = await PatchAsync(EntityKind.List, id, body, writer, ct);
+            return result.Outcome switch
+            {
+                WriteOutcome.Ok => TypedResults.Ok(ListDto.From((TaskList)result.Row!)),
+                WriteOutcome.NotFound => TypedResults.NotFound(),
+                _ => Problem(result),
+            };
+        }).WithName("PatchList");
+
+        g.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (Guid id, EntityWriter writer, CancellationToken ct) =>
+            (await writer.DeleteAsync(EntityKind.List, id, ct)).Outcome == WriteOutcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound())
+            .WithName("DeleteList");
+    }
+
+    private static void MapTasks(RouteGroupBuilder g)
+    {
+        g.MapGet("/", async Task<Ok<TaskPage>> (
+            TasksDbContext db, Guid? listId, bool? includeCompleted, string? q, int? limit, int? offset, CancellationToken ct) =>
+        {
+            var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
+            var query = db.Tasks.AsNoTracking().Where(t => t.DeletedAt == null && t.List!.DeletedAt == null);
+            if (listId is { } list)
+            {
+                query = query.Where(t => t.ListId == list);
+            }
+
+            if (includeCompleted != true)
+            {
+                query = query.Where(t => t.CompletedAt == null);
+            }
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var text = q.Trim();
+                query = query.Where(t => t.Title.Contains(text) || (t.Notes != null && t.Notes.Contains(text)));
+            }
+
+            var rows = await query
+                .OrderBy(t => t.CompletedAt != null)
+                .ThenByDescending(t => t.CompletedAt)
+                .ThenByDescending(t => t.CreatedAt)
+                .ThenBy(t => t.Id)
+                .Skip(Math.Max(offset ?? 0, 0))
+                .Take(take + 1)
+                .ToListAsync(ct);
+            return TypedResults.Ok(new TaskPage(rows.Take(take).Select(TaskDto.From).ToList(), rows.Count > take));
+        }).WithName("GetTasks");
+
+        g.MapGet("/{id:guid}", async Task<Results<Ok<TaskDto>, NotFound>> (Guid id, TasksDbContext db, CancellationToken ct) =>
+            await db.Tasks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && t.DeletedAt == null && t.List!.DeletedAt == null, ct) is { } task
+                ? TypedResults.Ok(TaskDto.From(task))
+                : TypedResults.NotFound())
+            .WithName("GetTask");
+
+        g.MapPost("/", async Task<Results<Created<TaskDto>, ProblemHttpResult>> (CreateTaskRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var id = Guid.NewGuid();
+            var values = Fields(
+                (Field.ListId, Values.Id(body.ListId)),
+                (Field.Title, Values.Text(body.Title)),
+                (Field.Notes, Values.Text(body.Notes)),
+                (Field.DueDate, Values.Date(body.DueDate)),
+                (Field.Starred, Values.Flag(body.Starred ?? false)));
+            var result = await writer.CreateAsync(EntityKind.Task, id, values, ct);
+            return result.Outcome == WriteOutcome.Ok
+                ? TypedResults.Created($"/api/tasks/{id}", TaskDto.From((TaskItem)result.Row!))
+                : Problem(result);
+        }).WithName("CreateTask");
+
+        g.MapPatch("/{id:guid}", async Task<Results<Ok<TaskDto>, NotFound, ProblemHttpResult>> (Guid id, PatchTaskRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var result = await PatchAsync(EntityKind.Task, id, body, writer, ct);
+            return result.Outcome switch
+            {
+                WriteOutcome.Ok => TypedResults.Ok(TaskDto.From((TaskItem)result.Row!)),
+                WriteOutcome.NotFound => TypedResults.NotFound(),
+                _ => Problem(result),
+            };
+        }).WithName("PatchTask");
+
+        g.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (Guid id, EntityWriter writer, CancellationToken ct) =>
+            (await writer.DeleteAsync(EntityKind.Task, id, ct)).Outcome == WriteOutcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound())
+            .WithName("DeleteTask");
+
+        g.MapGet("/{id:guid}/steps", async Task<Results<Ok<List<StepDto>>, NotFound>> (Guid id, TasksDbContext db, CancellationToken ct) =>
+        {
+            if (!await db.Tasks.AnyAsync(t => t.Id == id && t.DeletedAt == null && t.List!.DeletedAt == null, ct))
+            {
+                return TypedResults.NotFound();
+            }
+
+            var steps = await db.Steps.AsNoTracking().Where(s => s.TaskId == id && s.DeletedAt == null)
+                .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
+            return TypedResults.Ok(steps.Select(StepDto.From).ToList());
+        }).WithName("GetSteps");
+
+        g.MapPost("/{id:guid}/steps", async Task<Results<Created<StepDto>, NotFound, ProblemHttpResult>> (Guid id, CreateStepRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var stepId = Guid.NewGuid();
+            var result = await writer.CreateAsync(
+                EntityKind.Step, stepId, Fields((Field.TaskId, Values.Id(id)), (Field.Title, Values.Text(body.Title))), ct);
+            return result.Outcome switch
+            {
+                WriteOutcome.Ok => TypedResults.Created($"/api/steps/{stepId}", StepDto.From((TaskStep)result.Row!)),
+                WriteOutcome.ParentMissing => TypedResults.NotFound(),
+                _ => Problem(result),
+            };
+        }).WithName("CreateStep");
+    }
+
+    private static void MapSteps(RouteGroupBuilder g)
+    {
+        g.MapPatch("/{id:guid}", async Task<Results<Ok<StepDto>, NotFound, ProblemHttpResult>> (Guid id, PatchStepRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var result = await PatchAsync(EntityKind.Step, id, body, writer, ct);
+            return result.Outcome switch
+            {
+                WriteOutcome.Ok => TypedResults.Ok(StepDto.From((TaskStep)result.Row!)),
+                WriteOutcome.NotFound => TypedResults.NotFound(),
+                _ => Problem(result),
+            };
+        }).WithName("PatchStep");
+
+        g.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (Guid id, EntityWriter writer, CancellationToken ct) =>
+            (await writer.DeleteAsync(EntityKind.Step, id, ct)).Outcome == WriteOutcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound())
+            .WithName("DeleteStep");
+    }
+
+    private static ImmutableDictionary<Field, FieldValue> Fields(params (Field Field, FieldValue Value)[] values) =>
+        values.ToImmutableDictionary(v => v.Field, v => v.Value);
+
+    /// <summary>An empty patch changes nothing and returns the entity as it is (no write, no new Seq).</summary>
+    private static Task<WriteResult> PatchAsync(EntityKind kind, Guid id, PatchRequest body, EntityWriter writer, CancellationToken ct) =>
+        writer.PatchAsync(kind, id, body.ToChanges(), ct);
+
+    private static ProblemHttpResult Problem(WriteResult result) => result.Outcome switch
+    {
+        WriteOutcome.ParentMissing => TypedResults.Problem(result.Detail, statusCode: StatusCodes.Status400BadRequest, title: "Invalid reference"),
+        _ => TypedResults.Problem(result.Detail, statusCode: StatusCodes.Status400BadRequest, title: result.Reason.ToString()),
+    };
+}
