@@ -51,7 +51,7 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
         using var response = await client.SendAsync(request, Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(expected == response.StatusCode, $"{method} {url}: expected {(int)expected}, got {(int)response.StatusCode}: {body}");
-        return body.Length > 0 && body[0] is '{' or '[' ? JsonDocument.Parse(body).RootElement.Clone() : default;
+        return body.Length > 0 && body[0] is '{' or '[' ? JsonElement.Parse(body) : default;
     }
 
     private async Task<Guid> NewListAsync(string name = "Errands") =>

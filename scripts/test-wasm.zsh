@@ -5,9 +5,7 @@ setopt err_exit no_unset pipe_fail
 
 usage() {
   print -u2 "usage: ${0:t} [-n] [-h]"
-  print -u2 "  Publishes src/Wasm (needs a .NET SDK >= 10.0.303) and runs tests/wasm/*.test.mjs with Node."
-  print -u2 "  The system SDK (Arch ships the 10.0.1xx band) is too old for NetWasm. If ~/.local/share/dotnet-spike"
-  print -u2 "  exists it is used automatically; override with TASKS_WASM_DOTNET_ROOT. See docs/sync.md section 8."
+  print -u2 "  Publishes src/Wasm and runs tests/wasm/*.test.mjs with Node."
   print -u2 "  -n: print what would run."
 }
 

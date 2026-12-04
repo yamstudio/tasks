@@ -1,12 +1,12 @@
 {
-  "openapi": "3.1.1",
+  "openapi": "3.1.2",
   "info": {
     "title": "Tasks.WebApi | v1",
     "version": "1.0.0"
   },
   "servers": [
     {
-      "url": "http://localhost/"
+      "url": "http://localhost"
     }
   ],
   "paths": {
@@ -946,19 +946,19 @@
   },
   "tags": [
     {
-      "name": "Tasks.WebApi"
+      "name": "Lists"
+    },
+    {
+      "name": "Steps"
     },
     {
       "name": "Sync"
     },
     {
-      "name": "Lists"
-    },
-    {
       "name": "Tasks"
     },
     {
-      "name": "Steps"
+      "name": "Tasks.WebApi"
     }
   ]
 }

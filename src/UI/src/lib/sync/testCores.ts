@@ -10,7 +10,7 @@ import { loadWasmCore } from './wasmCore';
 // Importing this needs Vitest's node environment: the module's digest check fails under jsdom.
 const wasmDir =
   process.env.TASKS_WASM_DIR ??
-  path.resolve(__dirname, '../../../../Wasm/bin/Release/net10.0-netwasm/publish/browser');
+  path.resolve(__dirname, '../../../../Wasm/bin/Release/net11.0-netwasm/publish/browser');
 const wasmEntry = path.join(wasmDir, 'TasksCore.node.mjs');
 
 export const cores: [string, Core][] = [['stand-in core', testCore]];

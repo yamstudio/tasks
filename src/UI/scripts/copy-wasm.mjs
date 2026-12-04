@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const from =
-  process.env.TASKS_WASM_DIR ?? path.join(here, '../../Wasm/bin/Release/net10.0-netwasm/publish/browser');
+  process.env.TASKS_WASM_DIR ?? path.join(here, '../../Wasm/bin/Release/net11.0-netwasm/publish/browser');
 const to = path.join(here, '../public/core');
 
 if (!fs.existsSync(path.join(from, 'TasksCore.mjs'))) {

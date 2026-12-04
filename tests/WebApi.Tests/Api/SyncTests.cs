@@ -59,7 +59,7 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
         var json = $$"""{"deviceId":"{{device}}","cursor":{{cursor}},"ops":[{{string.Join(",", opJson)}}]}""";
         using var response = await client.PostAsync("/api/sync", new StringContent(json, Encoding.UTF8, "application/json"), Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
-        return (response.StatusCode, body.StartsWith('{') ? JsonDocument.Parse(body).RootElement.Clone() : default);
+        return (response.StatusCode, body.StartsWith('{') ? JsonElement.Parse(body) : default);
     }
 
     /// <summary>The newest Seq in the database, found by paging to the end (other tests share the database).</summary>
@@ -172,7 +172,7 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Equal(["Unchanged"], Statuses(late));
         Assert.Empty(late.GetProperty("changes").EnumerateArray()); // the losing write left no trace and spent no Seq
         using var read = await client.GetAsync($"/api/tasks/{task}", Ct);
-        Assert.Equal("From the desktop", JsonDocument.Parse(await read.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("title").GetString());
+        Assert.Equal("From the desktop", JsonElement.Parse(await read.Content.ReadAsStringAsync(Ct)).GetProperty("title").GetString());
     }
 
     [Fact]
