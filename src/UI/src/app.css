@@ -88,7 +88,37 @@ textarea {
   color: inherit;
 }
 
-/* iOS zooms into inputs below 16px; the base size is 17px, so it never does. */
+/* iOS zooms the whole page when a field below 16px gets focus. This is the floor for every field; a component may only
+   make one bigger. (The base size is 17px, but a field inside a smaller-text row would otherwise inherit that.) */
+input,
+textarea,
+select {
+  font-size: max(1rem, 16px);
+}
+
+/* A quick second tap must not zoom the page, and must not select the word or row under the finger. `manipulation`
+   keeps scrolling and pinch zoom (people who need to zoom still can) but drops double-tap zoom and its delay. */
+* {
+  touch-action: manipulation;
+}
+
+/* The controls and the chrome are not text to select: no highlight from a double tap or a long press, and no iOS
+   callout. Fields, notes and the diagnostics page stay selectable (a field must say so itself: Safari makes fields
+   under a non-selectable ancestor unusable otherwise). */
+button,
+.topbar,
+.sidebar {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { focusOnMount } from '../attach';
   import type { FolderDto, ListDto } from '../data/types';
+  import OverflowMenu, { type MenuItem } from './OverflowMenu.svelte';
 
   interface Props {
     list: ListDto;
@@ -13,6 +14,27 @@
 
   // A list whose folder was deleted keeps the stale id; it is shown (and picked) as "No folder".
   const current = $derived(folders.some((f) => f.id === list.folderId) ? list.folderId : null);
+
+  const items = $derived<MenuItem[]>([
+    { label: 'Rename', onselect: startRename },
+    // Only worth offering once there is a folder to move to.
+    ...(folders.length === 0
+      ? []
+      : [
+          {
+            label: 'Move to folder',
+            children: [
+              { label: 'No folder', checked: current === null, onselect: () => onmove(null) },
+              ...folders.map((f) => ({
+                label: f.name,
+                checked: current === f.id,
+                onselect: () => onmove(f.id),
+              })),
+            ],
+          },
+        ]),
+    { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
+  ]);
 
   let mode = $state<'view' | 'rename' | 'confirm-delete'>('view');
   let draft = $state('');
@@ -61,23 +83,7 @@
         <button type="button" onclick={() => (mode = 'view')}>Cancel</button>
       </span>
     {:else}
-      <span class="actions">
-        <button type="button" onclick={startRename}>Rename</button>
-        <button type="button" onclick={() => (mode = 'confirm-delete')}>Delete</button>
-        <span class="folder-pick">
-          <label for="list-folder">Folder</label>
-          <select
-            id="list-folder"
-            value={current ?? ''}
-            onchange={(e) => onmove(e.currentTarget.value === '' ? null : e.currentTarget.value)}
-          >
-            <option value="">No folder</option>
-            {#each folders as folder (folder.id)}
-              <option value={folder.id}>{folder.name}</option>
-            {/each}
-          </select>
-        </span>
-      </span>
+      <OverflowMenu label={`More actions for list ${list.name}`} {items} />
     {/if}
   {/if}
 </div>
@@ -109,25 +115,12 @@
     background: transparent;
     outline: none;
   }
-  .actions,
   .confirm {
     display: flex;
     gap: 0.75rem;
     align-items: baseline;
     font-size: 0.9rem;
     color: var(--muted);
-  }
-  .folder-pick {
-    display: flex;
-    gap: 0.4rem;
-    align-items: baseline;
-  }
-  select {
-    font: inherit;
-    color: var(--accent-text);
-    background: transparent;
-    border: 0;
-    max-width: 12rem;
   }
   button {
     color: var(--accent-text);

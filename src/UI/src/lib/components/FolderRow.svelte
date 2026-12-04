@@ -2,6 +2,7 @@
   import { focusOnMount } from '../attach';
   import type { FolderDto } from '../data/types';
   import Icon from './Icon.svelte';
+  import OverflowMenu from './OverflowMenu.svelte';
 
   interface Props {
     folder: FolderDto;
@@ -62,18 +63,13 @@
         <button type="button" onclick={() => (mode = 'view')}>Cancel</button>
       </span>
     {:else}
-      <span class="actions">
-        <button type="button" aria-label={`Rename folder ${folder.name}`} onclick={startRename}>
-          Rename
-        </button>
-        <button
-          type="button"
-          aria-label={`Delete folder ${folder.name}`}
-          onclick={() => (mode = 'confirm-delete')}
-        >
-          Delete
-        </button>
-      </span>
+      <OverflowMenu
+        label={`More actions for folder ${folder.name}`}
+        items={[
+          { label: 'Rename', onselect: startRename },
+          { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
+        ]}
+      />
     {/if}
   {/if}
 </div>
@@ -111,7 +107,6 @@
   .chevron.open {
     transform: rotate(90deg);
   }
-  .actions,
   .confirm {
     display: flex;
     gap: 0.5rem;
@@ -123,7 +118,6 @@
     flex-basis: 100%;
     padding: 0 0.9rem 0.4rem;
   }
-  .actions button,
   .confirm button {
     color: var(--accent-text);
     font-weight: 600;

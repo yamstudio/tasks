@@ -10,11 +10,17 @@
 
   let name = $state('');
   let folderName = $state('');
-  // Folders the person folded away. Not kept across reloads: a folder opens again next time, which is the safe default.
-  let folded = $state<Record<string, boolean>>({});
+  // Folders start folded away, so a long list of lists stays short. The one holding the open list is shown open (never
+  // lose your place); a folder the person opened or folded themselves stays that way until the page is reloaded.
+  let toggled = $state<Record<string, boolean>>({});
 
   const ui = $derived(app.state);
   const grouped = $derived(groupLists(ui.folders, ui.lists));
+
+  const holdsOpenList = (group: { lists: ListDto[] }) =>
+    ui.query === '' && group.lists.some((l) => l.id === ui.selectedListId);
+  const isOpen = (group: { folder: { id: string }; lists: ListDto[] }) =>
+    toggled[group.folder.id] ?? holdsOpenList(group);
 
   function create(event: SubmitEvent) {
     event.preventDefault();
@@ -52,12 +58,12 @@
   {#each grouped.groups as group (group.folder.id)}
     <FolderRow
       folder={group.folder}
-      expanded={!folded[group.folder.id]}
-      ontoggle={() => (folded[group.folder.id] = !folded[group.folder.id])}
+      expanded={isOpen(group)}
+      ontoggle={() => (toggled[group.folder.id] = !isOpen(group))}
       onrename={(next) => store.renameFolder(group.folder.id, next)}
       ondelete={() => store.deleteFolder(group.folder.id)}
     />
-    {#if !folded[group.folder.id]}
+    {#if isOpen(group)}
       <ul class="in-folder">
         {#each group.lists as list (list.id)}
           {@render item(list)}
