@@ -15,5 +15,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
     setupFiles: ['./src/test-setup.ts'],
+    // The WebAssembly core's published JavaScript lives outside the project; let Node import it as it is.
+    server: { deps: { external: [/\/Wasm\/bin\//] } },
   },
 });
