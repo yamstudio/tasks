@@ -1,8 +1,11 @@
 import type { Api } from './api';
+import { firstList } from './folderGroups';
 import { describeError, isNotFound } from './httpApi';
 import { upsertSorted } from './taskOrder';
 import type {
+  FolderDto,
   ListDto,
+  PatchFolderRequest,
   PatchListRequest,
   PatchStepRequest,
   PatchTaskRequest,
@@ -23,6 +26,7 @@ export interface CompletedState {
 }
 
 export interface AppState {
+  folders: FolderDto[];
   lists: ListDto[];
   listsLoaded: boolean;
   selectedListId: string | null;
@@ -52,6 +56,7 @@ const noCompleted = (): CompletedState => ({
 });
 
 const initialState = (): AppState => ({
+  folders: [],
   lists: [],
   listsLoaded: false,
   selectedListId: null,
@@ -78,7 +83,7 @@ export function applyTaskPatch(task: TaskDto, patch: PatchTaskRequest): TaskDto 
   return next;
 }
 
-const sortedByName = (lists: ListDto[]) =>
+const sortedByName = <T extends { name: string; id: string }>(lists: T[]) =>
   [...lists].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
 export type Store = ReturnType<typeof createStore>;
@@ -268,19 +273,21 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     const token = view;
     const rev = listsRev;
     try {
-      const fetched = sortedByName(await api.getLists());
+      const [fetched, fetchedFolders] = await Promise.all([api.getLists(), api.getFolders()]);
       if (token !== view) return;
-      if (rev === listsRev) set({ lists: fetched, listsLoaded: true });
+      if (rev === listsRev) {
+        set({ lists: sortedByName(fetched), folders: sortedByName(fetchedFolders), listsLoaded: true });
+      }
       if (state.selectedListId === null && state.query === '') {
         // Nothing was open because there was nothing to open yet: open the list the address bar asked for, or the first.
-        const pick = state.lists.find((l) => l.id === preferred) ?? state.lists[0];
+        const pick = state.lists.find((l) => l.id === preferred) ?? firstList(state.folders, state.lists);
         if (pick) await selectList(pick.id);
         return;
       }
       const listId = state.selectedListId;
       if (listId !== null && !state.lists.some((l) => l.id === listId)) {
         // The list was deleted elsewhere: move to another one rather than show a list that no longer exists.
-        const next = state.lists[0];
+        const next = firstList(state.folders, state.lists);
         if (next) await selectList(next.id);
         else
           set({
@@ -346,12 +353,14 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
       const rev = listsRev;
       const openBefore = state.selectedListId;
       try {
-        const fetched = sortedByName(await api.getLists());
+        const [fetchedLists, fetchedFolders] = await Promise.all([api.getLists(), api.getFolders()]);
         // If the person changed the lists while this was in flight, what they did is newer than what arrived.
-        const lists = rev === listsRev ? fetched : state.lists;
-        set({ lists, listsLoaded: true });
+        const fresh = rev === listsRev;
+        const lists = fresh ? sortedByName(fetchedLists) : state.lists;
+        const folders = fresh ? sortedByName(fetchedFolders) : state.folders;
+        set({ lists, folders, listsLoaded: true });
         if (state.selectedListId !== openBefore) return; // they opened a list meanwhile; keep theirs
-        const pick = lists.find((l) => l.id === preferredListId) ?? lists[0];
+        const pick = lists.find((l) => l.id === preferredListId) ?? firstList(folders, lists);
         if (pick) await selectList(pick.id);
       } catch (error) {
         fail(error);
@@ -504,6 +513,53 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
       }
     },
 
+    /** Puts a list in a folder, or (with null) takes it out of its folder. */
+    async moveList(id: string, folderId: string | null) {
+      const patch: PatchListRequest = { folderId };
+      try {
+        const saved = await api.patchList(id, patch);
+        listsRev++;
+        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async createFolder(name: string) {
+      const text = name.trim();
+      if (!text) return;
+      try {
+        const folder = await api.createFolder(text);
+        listsRev++;
+        set({ folders: sortedByName([...state.folders, folder]) });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async renameFolder(id: string, name: string) {
+      const patch: PatchFolderRequest = { name };
+      try {
+        const saved = await api.patchFolder(id, patch);
+        listsRev++;
+        set({ folders: sortedByName(state.folders.map((f) => (f.id === id ? saved : f))) });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    /** Deletes the folder only. Its lists stay, with their tasks, and show up outside any folder. */
+    async deleteFolder(id: string) {
+      try {
+        await api.deleteFolder(id);
+      } catch (error) {
+        fail(error);
+        return;
+      }
+      listsRev++;
+      set({ folders: state.folders.filter((f) => f.id !== id) });
+    },
+
     async deleteList(id: string) {
       try {
         await api.deleteList(id);
@@ -515,7 +571,7 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
       listsRev++;
       set({ lists });
       if (state.selectedListId !== id) return;
-      const next = lists[0];
+      const next = firstList(state.folders, lists);
       if (next) await selectList(next.id);
       else {
         view++;

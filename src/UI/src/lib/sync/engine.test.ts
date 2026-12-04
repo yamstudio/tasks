@@ -55,6 +55,23 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(phone.engine.getStatus().pending).toBe(1); // only the list
     });
 
+    it('can file a list under a folder, and refuse a folder that is not there', async () => {
+      const world = createWorld(core);
+      const { phone } = await twoDevices(world);
+      const FOLDER = guid('33333333', 1);
+      expect(phone.engine.create('Folder', FOLDER, { Name: text('Home') }).ok).toBe(true);
+      expect(phone.engine.create('List', LIST, { Name: text('Errands'), FolderId: id(FOLDER) }).ok).toBe(
+        true,
+      );
+
+      const missing = phone.engine.patch('List', LIST, { FolderId: id(guid('99999999', 9)) });
+      const out = phone.engine.patch('List', LIST, { FolderId: nothing });
+
+      expect(missing).toMatchObject({ ok: false, reason: 'UnknownEntity' });
+      expect(out.ok).toBe(true);
+      expect(phone.engine.get(LIST)?.fields.FolderId).toEqual(nothing);
+    });
+
     it('apply all of a multi-field edit or none of it', async () => {
       const world = createWorld(core);
       const { phone } = await twoDevices(world);
@@ -218,6 +235,20 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(reopened.engine.getStatus()).toMatchObject({ pending: 0, problem: null });
       expect(world.server.seqsSpent()).toBe(2);
       expect(reopened.deviceId).toBe(phone.deviceId); // same device after the restart
+    });
+
+    it('a folder and the list in it reach another device', async () => {
+      const world = createWorld(core);
+      const { phone, desktop } = await twoDevices(world);
+      const FOLDER = guid('33333333', 1);
+      phone.engine.create('Folder', FOLDER, { Name: text('Home') });
+      phone.engine.create('List', LIST, { Name: text('Errands'), FolderId: id(FOLDER) });
+
+      await phone.engine.syncNow();
+      await desktop.engine.syncNow();
+
+      expect(desktop.engine.all('Folder').map((f) => f.fields.Name)).toEqual([text('Home')]);
+      expect(desktop.engine.get(LIST)?.fields.FolderId).toEqual(id(FOLDER));
     });
 
     it('a server newer than the app stops syncing and keeps everything', async () => {

@@ -7,6 +7,7 @@ public enum EntityKind
     List,
     Task,
     Step,
+    Folder,
 }
 
 /// <summary>Every synced field. Which fields exist on which entity is decided by <see cref="FieldRules"/>.</summary>
@@ -20,6 +21,7 @@ public enum Field
     Starred,
     CompletedAt,
     TaskId,
+    FolderId,
 }
 
 public enum OpKind

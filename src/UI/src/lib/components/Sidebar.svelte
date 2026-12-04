@@ -1,13 +1,20 @@
 <script lang="ts">
   import { app, store } from '../app.svelte';
+  import { groupLists } from '../data/folderGroups';
+  import type { ListDto } from '../data/types';
+  import FolderRow from './FolderRow.svelte';
   import Icon from './Icon.svelte';
   import SyncBadge from './SyncBadge.svelte';
 
   let { onpick, onclose }: { onpick: () => void; onclose: () => void } = $props();
 
   let name = $state('');
+  let folderName = $state('');
+  // Folders the person folded away. Not kept across reloads: a folder opens again next time, which is the safe default.
+  let folded = $state<Record<string, boolean>>({});
 
   const ui = $derived(app.state);
+  const grouped = $derived(groupLists(ui.folders, ui.lists));
 
   function create(event: SubmitEvent) {
     event.preventDefault();
@@ -16,30 +23,68 @@
     name = '';
     onpick();
   }
+
+  function createFolder(event: SubmitEvent) {
+    event.preventDefault();
+    if (folderName.trim() === '') return;
+    void store.createFolder(folderName);
+    folderName = '';
+  }
 </script>
 
+{#snippet item(list: ListDto)}
+  <li>
+    <button
+      type="button"
+      class="list"
+      aria-current={ui.query === '' && list.id === ui.selectedListId ? 'page' : undefined}
+      onclick={() => {
+        void store.selectList(list.id);
+        onpick();
+      }}
+    >
+      {list.name}
+    </button>
+  </li>
+{/snippet}
+
 <nav aria-label="Lists">
+  {#each grouped.groups as group (group.folder.id)}
+    <FolderRow
+      folder={group.folder}
+      expanded={!folded[group.folder.id]}
+      ontoggle={() => (folded[group.folder.id] = !folded[group.folder.id])}
+      onrename={(next) => store.renameFolder(group.folder.id, next)}
+      ondelete={() => store.deleteFolder(group.folder.id)}
+    />
+    {#if !folded[group.folder.id]}
+      <ul class="in-folder">
+        {#each group.lists as list (list.id)}
+          {@render item(list)}
+        {/each}
+      </ul>
+    {/if}
+  {/each}
+
   <ul>
-    {#each ui.lists as list (list.id)}
-      <li>
-        <button
-          type="button"
-          class="list"
-          aria-current={ui.query === '' && list.id === ui.selectedListId ? 'page' : undefined}
-          onclick={() => {
-            void store.selectList(list.id);
-            onpick();
-          }}
-        >
-          {list.name}
-        </button>
-      </li>
+    {#each grouped.loose as list (list.id)}
+      {@render item(list)}
     {/each}
   </ul>
 
   <form class="new" onsubmit={create}>
     <span class="plus"><Icon name="plus" size={20} /></span>
     <input type="text" placeholder="New list" aria-label="New list name" maxlength="200" bind:value={name} />
+  </form>
+  <form class="new" onsubmit={createFolder}>
+    <span class="plus"><Icon name="plus" size={20} /></span>
+    <input
+      type="text"
+      placeholder="New folder"
+      aria-label="New folder name"
+      maxlength="200"
+      bind:value={folderName}
+    />
   </form>
 
   <SyncBadge onopen={onclose} />
@@ -50,6 +95,9 @@
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .in-folder {
+    margin-left: 0.9rem;
   }
   .list {
     width: 100%;

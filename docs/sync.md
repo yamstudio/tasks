@@ -86,12 +86,12 @@ iOS has no background sync: changes made with no signal upload the next time the
 | Edit offline on phone, delete on desktop | The later clock decides: an edit made after the delete revives the task; an edit made before it stays on the deleted task. |
 | Phone clock is days ahead | Server rejects operations beyond the drift bound, and the client shows a clear "check your device clock" issue. |
 | Local storage evicted | Only unsynced operations are lost; the replica is rebuilt from the server. Mitigations: install to the Home Screen, request persistent storage, sync promptly, show the pending count. |
-| Server schema newer than the cached app | The sync response carries a version; the client refuses to sync and prompts for an update instead of corrupting data. |
+| Server schema newer than the cached app | The sync response carries a version; the client refuses to sync and prompts for an update instead of corrupting data. Any change to the synced entities or fields (a new entity, a new field) bumps `Meta.SchemaVersion` (the seed in `TasksDbContext`, applied by the migration) and `SCHEMA_VERSION` in `src/UI/src/lib/sync/wire.ts` together. Folders made it 2. |
 | Reordered or duplicated delivery in any combination | Same final state (property test). |
 
 ## 7. Client storage
 
-IndexedDB stores: `replica` (lists, tasks, steps keyed by id, tombstones included), `outbox` (operations in order), `meta` (device id, clock, cursor, schema version, last-synced time, sync issues). The Cache API (via the service worker) holds only the app shell, including the WASM runtime, so the app opens with no network.
+IndexedDB stores: `replica` (folders, lists, tasks, steps keyed by id, tombstones included), `outbox` (operations in order), `meta` (device id, clock, cursor, schema version, last-synced time, sync issues). The Cache API (via the service worker) holds only the app shell, including the WASM runtime, so the app opens with no network.
 
 ### iOS notes (verify in the spike on the real device)
 

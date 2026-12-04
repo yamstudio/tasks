@@ -78,6 +78,93 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
             l => l.GetProperty("id").GetGuid() == id);
     }
 
+    private async Task<Guid> NewFolderAsync(string name = "Home") =>
+        (await SendAsync(HttpMethod.Post, "/api/folders", $$"""{"name":"{{name}}"}""", HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+    private async Task<JsonElement> ListAsync(Guid id) => await SendAsync(HttpMethod.Get, $"/api/lists/{id}", null, HttpStatusCode.OK);
+
+    private async Task<bool> FolderIsListedAsync(Guid id) =>
+        (await SendAsync(HttpMethod.Get, "/api/folders", null, HttpStatusCode.OK)).EnumerateArray().Any(f => f.GetProperty("id").GetGuid() == id);
+
+    [Fact]
+    public async Task A_folder_can_be_created_renamed_and_deleted()
+    {
+        var id = await NewFolderAsync("  Home ");
+        Assert.True(await FolderIsListedAsync(id));
+
+        var renamed = await SendAsync(HttpMethod.Patch, $"/api/folders/{id}", """{"name":"Work"}""", HttpStatusCode.OK);
+        Assert.Equal("Work", renamed.GetProperty("name").GetString());
+        await SendAsync(HttpMethod.Delete, $"/api/folders/{id}", null, HttpStatusCode.NoContent);
+
+        Assert.False(await FolderIsListedAsync(id));
+        await SendAsync(HttpMethod.Delete, $"/api/folders/{id}", null, HttpStatusCode.NotFound);
+        await SendAsync(HttpMethod.Patch, $"/api/folders/{id}", """{"name":"Again"}""", HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_folder_needs_a_name()
+    {
+        await SendAsync(HttpMethod.Post, "/api/folders", """{"name":"   "}""", HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Folders_come_back_sorted_by_name()
+    {
+        var second = await NewFolderAsync("Sort-b");
+        var first = await NewFolderAsync("Sort-a");
+
+        var ids = (await SendAsync(HttpMethod.Get, "/api/folders", null, HttpStatusCode.OK)).EnumerateArray()
+            .Select(f => f.GetProperty("id").GetGuid()).ToList();
+
+        Assert.True(ids.IndexOf(first) < ids.IndexOf(second));
+    }
+
+    [Fact]
+    public async Task A_list_can_join_a_folder_move_to_another_and_leave()
+    {
+        var home = await NewFolderAsync("Home");
+        var work = await NewFolderAsync("Work");
+        var created = await SendAsync(HttpMethod.Post, "/api/lists", $$"""{"name":"Errands","folderId":"{{home}}"}""", HttpStatusCode.Created);
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Equal(home, created.GetProperty("folderId").GetGuid());
+
+        var moved = await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", $$"""{"folderId":"{{work}}"}""", HttpStatusCode.OK);
+        Assert.Equal(work, moved.GetProperty("folderId").GetGuid());
+        var renamed = await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", """{"name":"Chores"}""", HttpStatusCode.OK);
+        Assert.Equal(work, renamed.GetProperty("folderId").GetGuid()); // absent: untouched
+
+        var left = await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", """{"folderId":null}""", HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, left.GetProperty("folderId").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_list_cannot_point_at_a_missing_or_deleted_folder()
+    {
+        var id = await NewListAsync();
+        var gone = await NewFolderAsync("Gone");
+        await SendAsync(HttpMethod.Delete, $"/api/folders/{gone}", null, HttpStatusCode.NoContent);
+
+        var missing = await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", $$"""{"folderId":"{{Guid.NewGuid()}}"}""", HttpStatusCode.BadRequest);
+        Assert.Equal("Invalid reference", missing.GetProperty("title").GetString());
+        await SendAsync(HttpMethod.Patch, $"/api/lists/{id}", $$"""{"folderId":"{{gone}}"}""", HttpStatusCode.BadRequest);
+        await SendAsync(HttpMethod.Post, "/api/lists", $$"""{"name":"Late","folderId":"{{gone}}"}""", HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Deleting_a_folder_leaves_its_lists_and_tasks_alone()
+    {
+        var folder = await NewFolderAsync("Doomed");
+        var list = (await SendAsync(HttpMethod.Post, "/api/lists", $$"""{"name":"Kept","folderId":"{{folder}}"}""", HttpStatusCode.Created))
+            .GetProperty("id").GetGuid();
+        var task = (await NewTaskAsync(list, "Still here")).GetProperty("id").GetGuid();
+
+        await SendAsync(HttpMethod.Delete, $"/api/folders/{folder}", null, HttpStatusCode.NoContent);
+
+        Assert.Equal("Kept", (await ListAsync(list)).GetProperty("name").GetString());
+        await SendAsync(HttpMethod.Get, $"/api/tasks/{task}", null, HttpStatusCode.OK);
+        Assert.False(await FolderIsListedAsync(folder)); // the list's stored folderId is stale; a client reads it as no folder
+    }
+
     [Fact]
     public async Task A_patch_writes_only_the_properties_it_names_and_null_clears()
     {

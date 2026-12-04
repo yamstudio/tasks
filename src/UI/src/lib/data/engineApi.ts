@@ -2,7 +2,7 @@ import type { Engine } from '../sync/engine';
 import type { Fields, WireState, WireValue } from '../sync/wire';
 import type { Api, TaskQuery } from './api';
 import { compareTasks } from './taskOrder';
-import type { ListDto, PatchStepRequest, PatchTaskRequest, StepDto, TaskDto } from './types';
+import type { FolderDto, ListDto, PatchStepRequest, PatchTaskRequest, StepDto, TaskDto } from './types';
 
 /** An edit for something that is not (or no longer) there; the offline twin of the server's 404. */
 export class NotFoundError extends Error {
@@ -31,10 +31,20 @@ const fromText = (value: WireValue | undefined): string | null => (value?.t === 
 
 const instant = (s: string) => s.replace(/(\.\d{3})\d*Z$/, '$1Z');
 
+function toFolder(state: WireState): FolderDto {
+  return {
+    id: state.id,
+    name: fromText(state.fields.Name) ?? '',
+    createdAt: instant(state.createdAt),
+    updatedAt: instant(state.updatedAt),
+  };
+}
+
 function toList(state: WireState): ListDto {
   return {
     id: state.id,
     name: fromText(state.fields.Name) ?? '',
+    folderId: state.fields.FolderId?.t === 'id' ? state.fields.FolderId.v : null,
     createdAt: instant(state.createdAt),
     updatedAt: instant(state.updatedAt),
   };
@@ -123,7 +133,37 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
 
   const read = <T>(id: string, convert: (s: WireState) => T): T => convert(engine.get(id)!);
 
+  /** A folder that is there and not deleted, or the refusal the server gives for a list pointing at nothing. */
+  function mustBeLiveFolder(id: string): void {
+    const folder = engine.get(id);
+    if (!folder || folder.kind !== 'Folder' || folder.deleted) throw new Error('The folder does not exist.');
+  }
+
   return {
+    getFolders: () => run(() => engine.all('Folder').map(toFolder)),
+
+    createFolder: (name) =>
+      run(() => {
+        const id = newId();
+        must(engine.create('Folder', id, { Name: text(name) }));
+        return read(id, toFolder);
+      }),
+
+    patchFolder: (id, patch) =>
+      run(() => {
+        const folder = engine.get(id);
+        if (!folder || folder.kind !== 'Folder' || folder.deleted) throw new NotFoundError();
+        if (patch.name != null) must(engine.patch('Folder', id, { Name: text(patch.name) }));
+        return read(id, toFolder);
+      }),
+
+    // Only the folder is tombstoned: its lists keep their (now stale) folder id and read as unfoldered.
+    deleteFolder: (id) =>
+      run(() => {
+        const folder = engine.get(id);
+        if (folder && !folder.deleted) must(engine.remove('Folder', id));
+      }),
+
     getLists: () => run(() => engine.all('List').map(toList)),
 
     createList: (name) =>
@@ -137,7 +177,13 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
       run(() => {
         const list = engine.get(id);
         if (!list || list.kind !== 'List' || list.deleted) throw new NotFoundError();
-        if (patch.name != null) must(engine.patch('List', id, { Name: text(patch.name) }));
+        const fields: Fields = {};
+        if (patch.name != null) fields.Name = text(patch.name);
+        if (patch.folderId !== undefined) {
+          if (patch.folderId !== null) mustBeLiveFolder(patch.folderId);
+          fields.FolderId = patch.folderId === null ? nothing : { t: 'id', v: patch.folderId };
+        }
+        must(engine.patch('List', id, fields));
         return read(id, toList);
       }),
 

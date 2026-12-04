@@ -451,3 +451,90 @@ async function vi_waitFor(condition: () => boolean) {
   for (let i = 0; i < 100 && !condition(); i++) await new Promise((r) => setTimeout(r, 0));
   expect(condition()).toBe(true);
 }
+
+describe('folders', () => {
+  it('loads folders with the lists and opens the first list of the first folder that has one', async () => {
+    const fake = createFakeApi();
+    const home = fake.seedList('Home');
+    const nested = fake.seedList('Nested');
+    const store = createStore(fake.api, { now: fixed });
+    const folder = fake.seedFolder('Archive');
+    await fake.api.patchList(nested.id, { folderId: folder.id });
+
+    await store.init(null);
+
+    expect(store.getState().folders.map((f) => f.name)).toEqual(['Archive']);
+    expect(store.getState().selectedListId).toBe(nested.id);
+    expect(store.getState().selectedListId).not.toBe(home.id);
+  });
+
+  it('creates, renames and deletes a folder, ignoring a blank name', async () => {
+    const { store } = setup();
+    await store.init(null);
+
+    await store.createFolder('  Errands ');
+    await store.createFolder('   ');
+    expect(store.getState().folders.map((f) => f.name)).toEqual(['Errands']);
+
+    const id = store.getState().folders[0]!.id;
+    await store.renameFolder(id, 'Chores');
+    expect(store.getState().folders.map((f) => f.name)).toEqual(['Chores']);
+
+    await store.deleteFolder(id);
+    expect(store.getState().folders).toEqual([]);
+  });
+
+  it('keeps folders sorted by name', async () => {
+    const { store } = setup();
+    await store.init(null);
+
+    await store.createFolder('Zebra');
+    await store.createFolder('Apple');
+
+    expect(store.getState().folders.map((f) => f.name)).toEqual(['Apple', 'Zebra']);
+  });
+
+  it('moves a list into a folder and out again', async () => {
+    const { home, store } = setup();
+    await store.init(null);
+    await store.createFolder('Archive');
+    const folder = store.getState().folders[0]!;
+
+    await store.moveList(home.id, folder.id);
+    expect(store.getState().lists.find((l) => l.id === home.id)?.folderId).toBe(folder.id);
+
+    await store.moveList(home.id, null);
+    expect(store.getState().lists.find((l) => l.id === home.id)?.folderId).toBeNull();
+  });
+
+  it('keeps the lists, and the open list, when their folder is deleted', async () => {
+    const { home, store } = setup();
+    await store.init(home.id);
+    await store.createFolder('Archive');
+    const folder = store.getState().folders[0]!;
+    await store.moveList(home.id, folder.id);
+
+    await store.deleteFolder(folder.id);
+
+    expect(store.getState().lists.map((l) => l.name)).toEqual(['Home', 'Work']);
+    expect(store.getState().selectedListId).toBe(home.id);
+  });
+
+  it('says so and changes nothing when the server refuses a move or a folder', async () => {
+    const { fake, home, store } = setup();
+    await store.init(null);
+    await store.createFolder('Archive');
+    const folder = store.getState().folders[0]!;
+
+    fake.failNext('patchList', new Error('The folder does not exist.'));
+    await store.moveList(home.id, folder.id);
+    expect(store.getState().error).toBe('The folder does not exist.');
+    expect(store.getState().lists.find((l) => l.id === home.id)?.folderId).toBeNull();
+
+    store.dismissError();
+    fake.failNext('createFolder', new Error("Can't reach the server."));
+    await store.createFolder('Second');
+    expect(store.getState().error).toBe("Can't reach the server.");
+    expect(store.getState().folders).toHaveLength(1);
+  });
+});

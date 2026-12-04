@@ -1,4 +1,14 @@
-import { addTask, createList, expect, syncBadge, taskButton, test, unique } from './helpers';
+import {
+  addTask,
+  createFolder,
+  createList,
+  expect,
+  openLists,
+  syncBadge,
+  taskButton,
+  test,
+  unique,
+} from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -97,6 +107,49 @@ test('deleting a task asks first and removes it for good', async ({ page }) => {
 
   await page.reload();
   await expect(taskButton(page, 'Old receipts')).toHaveCount(0);
+});
+
+test('a list can be filed under a folder, folded away, and survives its folder being deleted', async ({
+  page,
+}) => {
+  const folder = unique('Household');
+  const list = unique('Chores');
+  await createFolder(page, folder);
+  await createList(page, list);
+  await addTask(page, 'Sweep the porch');
+
+  await page.getByLabel('Folder', { exact: true }).selectOption({ label: folder });
+  await expect
+    .poll(async () => {
+      const lists = (await (await page.request.get('/api/lists')).json()) as {
+        name: string;
+        folderId: string | null;
+      }[];
+      const folders = (await (await page.request.get('/api/folders')).json()) as {
+        id: string;
+        name: string;
+      }[];
+      const id = folders.find((f) => f.name === folder)?.id;
+      return id !== undefined && lists.find((l) => l.name === list)?.folderId === id;
+    })
+    .toBe(true); // stored on the server, not just on screen
+
+  await page.reload();
+  await openLists(page);
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+  await expect(nav.getByRole('button', { name: list })).toBeVisible(); // shown inside its folder
+
+  await nav.getByRole('button', { name: folder, exact: true }).click(); // fold the folder away
+  await expect(nav.getByRole('button', { name: list })).toHaveCount(0);
+  await nav.getByRole('button', { name: folder, exact: true }).click();
+  await expect(nav.getByRole('button', { name: list })).toBeVisible();
+
+  await nav.getByRole('button', { name: `Delete folder ${folder}` }).click();
+  await nav.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(nav.getByRole('button', { name: folder, exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: list })).toBeVisible(); // the list is kept, outside any folder
+  await nav.getByRole('button', { name: list }).click();
+  await expect(taskButton(page, 'Sweep the porch')).toBeVisible(); // and so is its task
 });
 
 test('@phone lists open in a drawer and the details cover the screen', async ({ page }) => {

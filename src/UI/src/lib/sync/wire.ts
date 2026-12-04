@@ -1,9 +1,10 @@
 // The JSON the Core speaks (src/Core/Sync/SyncJson.cs) and the body of POST /api/sync (src/WebApi/Api/SyncEndpoint.cs).
 // Written by hand: the OpenAPI spec cannot describe these payloads, they are the Core's own wire format.
 
-export type Kind = 'List' | 'Task' | 'Step';
+export type Kind = 'Folder' | 'List' | 'Task' | 'Step';
 
-export type Field = 'Name' | 'ListId' | 'Title' | 'Notes' | 'DueDate' | 'Starred' | 'CompletedAt' | 'TaskId';
+export type Field =
+  'Name' | 'ListId' | 'Title' | 'Notes' | 'DueDate' | 'Starred' | 'CompletedAt' | 'TaskId' | 'FolderId';
 
 export type WireValue =
   | { t: 'null' }
@@ -79,4 +80,4 @@ export interface SyncResponse {
 }
 
 /** The newest schema this build of the app understands; a server reporting a higher one means "update the app". */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;

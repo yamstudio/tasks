@@ -6,9 +6,18 @@ using YamStudio.Theseus.WebApi.Data;
 
 namespace YamStudio.Theseus.WebApi.Api;
 
-public sealed record ListDto(Guid Id, string Name, DateTime CreatedAt, DateTime UpdatedAt)
+public sealed record FolderDto(Guid Id, string Name, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static ListDto From(TaskList l) => new(l.Id, l.Name, l.CreatedAt, l.UpdatedAt);
+    public static FolderDto From(Folder f) => new(f.Id, f.Name, f.CreatedAt, f.UpdatedAt);
+}
+
+/// <summary>
+/// <c>FolderId</c> is the stored value. A list whose folder was deleted keeps pointing at it; a client treats a
+/// <c>FolderId</c> that is not among the live folders as no folder.
+/// </summary>
+public sealed record ListDto(Guid Id, string Name, Guid? FolderId, DateTime CreatedAt, DateTime UpdatedAt)
+{
+    public static ListDto From(TaskList l) => new(l.Id, l.Name, l.FolderId, l.CreatedAt, l.UpdatedAt);
 }
 
 public sealed record TaskDto(
@@ -33,7 +42,9 @@ public sealed record StepDto(Guid Id, Guid TaskId, string Title, DateTime? Compl
 /// <summary>One page of tasks. Open tasks come first, then completed ones, newest completion first.</summary>
 public sealed record TaskPage(IReadOnlyList<TaskDto> Items, bool HasMore);
 
-public sealed record CreateListRequest(string Name);
+public sealed record CreateFolderRequest(string Name);
+
+public sealed record CreateListRequest(string Name, Guid? FolderId = null);
 
 public sealed record CreateTaskRequest(Guid ListId, string Title, string? Notes = null, DateOnly? DueDate = null, bool? Starred = null);
 
@@ -69,9 +80,16 @@ public abstract class PatchRequest
     public ImmutableDictionary<Field, FieldValue> ToChanges() => present.ToImmutableDictionary();
 }
 
+public sealed class PatchFolderRequest : PatchRequest
+{
+    public string? Name { get => null; set => Set(Field.Name, Values.Text(value)); }
+}
+
 public sealed class PatchListRequest : PatchRequest
 {
     public string? Name { get => null; set => Set(Field.Name, Values.Text(value)); }
+
+    public Guid? FolderId { get => null; set => Set(Field.FolderId, Values.Id(value)); }
 }
 
 public sealed class PatchTaskRequest : PatchRequest

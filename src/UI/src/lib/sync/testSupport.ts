@@ -30,11 +30,13 @@ export function guid(prefix: string, n: number): string {
 // ----- a small stand-in for the Core, used so the engine tests run anywhere (no .NET build needed)
 
 const FIELDS: Record<Kind, Field[]> = {
-  List: ['Name'],
+  Folder: ['Name'],
+  List: ['Name', 'FolderId'],
   Task: ['ListId', 'Title', 'Notes', 'DueDate', 'Starred', 'CompletedAt'],
   Step: ['TaskId', 'Title', 'CompletedAt'],
 };
 const REQUIRED: Record<Kind, Field[]> = {
+  Folder: ['Name'],
   List: ['Name'],
   Task: ['ListId', 'Title'],
   Step: ['TaskId', 'Title'],
@@ -183,7 +185,9 @@ export function createFakeServer(core: Core, nowMillis: () => number): FakeServe
         ? (['ListId', 'List'] as const)
         : op.entity === 'Step'
           ? (['TaskId', 'Task'] as const)
-          : [null, null];
+          : op.entity === 'List'
+            ? (['FolderId', 'Folder'] as const)
+            : [null, null];
     if (field === null) return null;
     const value = op.kind === 'Create' ? op.values?.[field] : op.field === field ? op.value : undefined;
     return value?.t === 'id' && !rows.has(value.v) ? `The ${kind} does not exist.` : null;
