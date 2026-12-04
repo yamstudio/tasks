@@ -32,16 +32,36 @@
     trail = [];
     const box = trigger.getBoundingClientRect();
     popover.style.top = `${box.bottom + 4}px`;
+    popover.style.left = 'auto';
     popover.style.right = `${document.documentElement.clientWidth - box.right}px`;
   }
 
+  // Keep the menu inside the screen: it is right-aligned to the button, so a button near the left edge (a phone) would
+  // push it out of view.
+  function keepOnScreen() {
+    if (!popover) return;
+    const margin = 8;
+    const width = document.documentElement.clientWidth;
+    const box = popover.getBoundingClientRect();
+    if (box.left < margin) {
+      popover.style.right = 'auto';
+      popover.style.left = `${margin}px`;
+    } else if (box.right > width - margin) {
+      popover.style.left = 'auto';
+      popover.style.right = `${margin}px`;
+    }
+  }
+
   function toggle(event: ToggleEvent) {
-    if (event.newState === 'open') focusFirst();
+    if (event.newState !== 'open') return;
+    keepOnScreen();
+    focusFirst();
   }
 
   function choose(item: MenuItem) {
     if (item.children) {
       trail = [...trail, item];
+      queueMicrotask(keepOnScreen);
       focusFirst();
       return;
     }
