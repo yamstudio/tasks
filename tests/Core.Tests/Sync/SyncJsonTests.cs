@@ -87,4 +87,49 @@ public sealed class SyncJsonTests
         Assert.False(SyncJson.TryReadOp(json, out _, out var error));
         Assert.Contains("date", error, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>What a v1 server (and an app that synced with it) stored for a list: no <c>FolderId</c> yet.</summary>
+    private static string ListStateFromBeforeFolders()
+    {
+        var create = Op.Create(
+            Guid.NewGuid(), Phone, new Hlc(1000, 0, Phone), 0, EntityKind.List, ListId,
+            ImmutableDictionary<Field, FieldValue>.Empty.Add(Field.Name, FieldValue.Of("Errands")));
+        var json = SyncJson.WriteState(OpApplier.Apply(null, create, Now).State!);
+        var old = json.Replace(",\"FolderId\":{\"t\":\"null\"}", string.Empty, StringComparison.Ordinal);
+        Assert.NotEqual(json, old); // the fixture really lacks the field
+        Assert.DoesNotContain("FolderId", old, StringComparison.Ordinal);
+        return old;
+    }
+
+    [Fact]
+    public void A_state_from_before_a_field_existed_reads_with_that_field_at_its_default()
+    {
+        Assert.True(SyncJson.TryReadState(ListStateFromBeforeFolders(), out var state, out var error), error);
+
+        Assert.Equal(FieldValue.Null, state!.Get(Field.FolderId));
+        Assert.Equal(FieldValue.Of("Errands"), state.Get(Field.Name));
+    }
+
+    [Fact]
+    public void A_list_from_before_folders_can_be_put_in_a_folder()
+    {
+        SyncJson.TryReadState(ListStateFromBeforeFolders(), out var state, out _);
+        var folder = Guid.Parse("33333333-0000-0000-0000-000000000001");
+        var move = Op.Set(Guid.NewGuid(), Phone, new Hlc(2000, 0, Phone), 0, EntityKind.List, ListId, Field.FolderId, FieldValue.Of(folder));
+
+        var result = OpApplier.Apply(state, move, Now);
+
+        Assert.Equal(ApplyStatus.Applied, result.Status);
+        Assert.Equal(FieldValue.Of(folder), result.State!.Get(Field.FolderId));
+    }
+
+    [Fact]
+    public void A_state_missing_a_required_field_is_still_refused()
+    {
+        var json = ListStateFromBeforeFolders().Replace("\"Name\":{\"t\":\"text\",\"v\":\"Errands\"}", string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("Errands", json, StringComparison.Ordinal);
+
+        Assert.False(SyncJson.TryReadState(json, out _, out var error));
+        Assert.Contains("Name", error, StringComparison.Ordinal);
+    }
 }
