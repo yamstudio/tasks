@@ -66,4 +66,4 @@ Verified on WSL2 Arch:
 - Do not mention other personal projects in this repo.
 
 ## Git workflow
-`master` is protected (PR required, branch up to date, admins included, no force-push, no deletion). Branch off `master`, open a PR, squash-merge (titles end with `(#N)`); branches delete on merge. The required check is `shell`; add each new job's name to the protection when the job lands (owner-owned GitHub setting). Claude merges only when the owner says so. Commit messages: short imperative summary.
+`master` is protected (PR required, branch up to date, admins included, no force-push, no deletion). Branch off `master`, open a PR, squash-merge (titles end with `(#N)`); branches delete on merge. The required checks are `shell`, `terraform`, `dotnet` and `ui`; add each new job's name to the protection when the job lands (owner-owned GitHub setting). Claude merges only when the owner says so. Commit messages: short imperative summary.
