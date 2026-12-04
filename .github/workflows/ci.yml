@@ -60,6 +60,21 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+      - name: Start SQL Server (local to the runner, throwaway password)
+        run: |
+          pw="$(openssl rand -hex 16)Aa1"
+          echo "::add-mask::$pw"
+          docker run -d --name sql -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          echo "TASKS_DB_CONNECTION=Server=127.0.0.1,1433;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          for i in $(seq 1 60); do
+            if docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$pw" -Q "SELECT 1" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs sql
+          exit 1
       - name: Restore
         run: dotnet restore
       - name: Format

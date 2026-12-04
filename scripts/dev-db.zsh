@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 # Local development database: a throwaway SQL Server container run by Podman. Idempotent.
 # The generated sa password and the connection string live OUTSIDE the repository, in
-# ~/.config/tasks/dev-db.env (mode 600); load it with `source` before running the API or importer.
+# ~/.config/tasks/dev-db.env (mode 600); load it with `set -a; source <file>; set +a` before running the API or importer.
 # Design: docs/design.md sections 4 and 11. Never point anything at a non-local database.
 #
 #   up       create (if needed) and start the container, then create the `tasks` database
@@ -58,7 +58,7 @@ ensure_envfile() {
   mkdir -p -m 700 ${ENVFILE:h}
   {
     print -r -- "MSSQL_SA_PASSWORD=$pw"
-    print -r -- "TASKS_DB_CONNECTION=Server=127.0.0.1,$PORT;Database=$DB;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True"
+    print -r -- "TASKS_DB_CONNECTION=\"Server=127.0.0.1,$PORT;Database=$DB;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True\""
   } > $ENVFILE
   chmod 600 $ENVFILE
   print -- "wrote $ENVFILE"
@@ -98,7 +98,7 @@ cmd_up() {
   fi
   wait_ready
   sql "IF DB_ID('$DB') IS NULL CREATE DATABASE [$DB]; ALTER DATABASE [$DB] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE"
-  print -- "ready: 127.0.0.1:$PORT, database $DB. Load the connection string with: source $ENVFILE"
+  print -- "ready: 127.0.0.1:$PORT, database $DB. Load it with: set -a; source $ENVFILE; set +a"
 }
 
 cmd_down() {

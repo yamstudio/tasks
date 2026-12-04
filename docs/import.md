@@ -57,9 +57,9 @@ A one-time tool, so deliberately **no automated tests**. Needs `curl`, `jq`, `sh
 | `dueDateTime` | `DueDate` (date only) | The export's due dates carry no time of day. |
 | `importance == high` | `Starred` | |
 | `status == completed` | `CompletedAt = completedDateTime` | |
-| `createdDateTime` | `CreatedAt` | Written explicitly, not insertion time. For tasks migrated from Wunderlist this is the migration day (originals are lost); import as is and consider flagging them. |
+| `createdDateTime` | `CreatedAt` | Written explicitly, not insertion time. For tasks migrated from Wunderlist this is the migration day (originals are lost); import as is, no flag (decided 2026-12-04). |
 | `lastModifiedDateTime` | `UpdatedAt` | |
-| `checklistItems` | `Step` | Almost unused; only if `Step` gets built. `checkedDateTime` to `CompletedAt`. |
+| `checklistItems` | `Step` | Almost unused, but the import preserves structure, so the importer waits until `Step` is built. `checkedDateTime` to `CompletedAt`. |
 | `linkedResources` | appended to `Notes` | **Proposed**: a few tasks have links. |
 | `reminderDateTime`, `isReminderOn`, `recurrence`, `categories`, attachments | not modeled | Reminders exist in the data; the rest are unused. All are preserved in the raw export. |
 | Graph ids | `ImportMap` | Idempotent re-import and an incremental final import. |
@@ -78,4 +78,4 @@ A one-time tool, so deliberately **no automated tests**. Needs `curl`, `jq`, `sh
 
 Notes are plain text and used on a small share of tasks. Due dates carry no time of day. Subtasks are almost unused. Recurrence, categories and attachments are unused. Reminders are used but not modeled. A few tasks have linked resources. There is one very large list (mostly completed items) and a handful of small ones; the whole dataset is small for a database. Microsoft's import from Wunderlist stamped the migration day as the creation time of the migrated tasks, so their original creation times are gone, while completion times survive. The exact numbers stay on the owner's machine.
 
-Still to settle (see `design.md` section 15): whether to build subtasks, how to import linked resources, and how to flag tasks with the migration-day creation time. A final export and incremental import happen right before cutover.
+Still to settle (see `design.md` section 15): how to import linked resources. Subtasks (`Step`) will be built before the importer, and migration-day creation times are imported as they are. A final export and incremental import happen right before cutover.
