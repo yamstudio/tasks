@@ -1,6 +1,6 @@
 // Runs tests/vectors/apply.json through the WebAssembly build of the core and compares with the expected
 // results (which the C# core produces and checks). Usage: node --test tests/wasm/vectors.test.mjs
-// TASKS_WASM_DIR points at the publish directory (default: src/Wasm/bin/Release/net10.0-netwasm/publish).
+// TASKS_WASM_DIR points at the publish directory (default: src/Wasm/bin/Release/net11.0-netwasm/publish).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const publish = process.env.TASKS_WASM_DIR ?? path.join(root, 'src/Wasm/bin/Release/net10.0-netwasm/publish');
+const publish = process.env.TASKS_WASM_DIR ?? path.join(root, 'src/Wasm/bin/Release/net11.0-netwasm/publish');
 const { open } = await import(pathToFileURL(path.join(publish, 'browser/TasksCore.node.mjs')).href);
 const core = await open();
 const { vectors } = JSON.parse(fs.readFileSync(path.join(root, 'tests/vectors/apply.json'), 'utf8'));

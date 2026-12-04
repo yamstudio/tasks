@@ -38,3 +38,9 @@ export function describeError(error: unknown): string {
   if (error instanceof TypeError) return "Can't reach the server.";
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
+
+/** True for "that thing is not there": the server's 404, or the offline API's `NotFoundError`. */
+export function isNotFound(error: unknown): boolean {
+  if (error instanceof HttpError) return error.status === 404;
+  return error instanceof Error && error.name === 'NotFoundError';
+}

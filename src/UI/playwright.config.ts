@@ -25,7 +25,8 @@ export default defineConfig({
     {
       // The production build, served as shipped: a dev server can reload the page mid-test (late dependency
       // optimization, HMR), which erases typed text and makes tests flaky.
-      command: 'npm run build && npm run preview',
+      // `wasm:copy` fails with a clear message if the core has not been published (scripts/publish-wasm.zsh).
+      command: 'npm run wasm:copy && npm run build && npm run preview',
       env: { TASKS_UI_PORT: String(UI_PORT), TASKS_API_URL: `http://localhost:${API_PORT}` },
       url: `http://localhost:${UI_PORT}`,
       reuseExistingServer: !process.env.CI,

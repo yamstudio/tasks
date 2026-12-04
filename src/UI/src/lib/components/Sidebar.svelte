@@ -1,8 +1,9 @@
 <script lang="ts">
   import { app, store } from '../app.svelte';
   import Icon from './Icon.svelte';
+  import SyncBadge from './SyncBadge.svelte';
 
-  let { onpick }: { onpick: () => void } = $props();
+  let { onpick, onclose }: { onpick: () => void; onclose: () => void } = $props();
 
   let name = $state('');
 
@@ -40,6 +41,8 @@
     <span class="plus"><Icon name="plus" size={20} /></span>
     <input type="text" placeholder="New list" aria-label="New list name" maxlength="200" bind:value={name} />
   </form>
+
+  <SyncBadge onopen={onclose} />
 </nav>
 
 <style>

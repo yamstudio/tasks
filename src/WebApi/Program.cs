@@ -14,7 +14,8 @@ builder.Services.AddDbContext<TasksDbContext>(o => o.UseSqlServer(connectionStri
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<EntityWriter>();
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+// The TypeScript client generator reads OpenAPI 3.1, not the 3.2 that .NET 11 emits by default.
+builder.Services.AddOpenApi(o => o.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_1);
 
 var app = builder.Build();
 

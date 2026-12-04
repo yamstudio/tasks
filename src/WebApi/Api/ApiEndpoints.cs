@@ -25,6 +25,7 @@ public static class ApiEndpoints
         MapLists(api.MapGroup("/lists").WithTags("Lists"));
         MapTasks(api.MapGroup("/tasks").WithTags("Tasks"));
         MapSteps(api.MapGroup("/steps").WithTags("Steps"));
+        app.MapSync();
     }
 
     private static void MapLists(RouteGroupBuilder g)

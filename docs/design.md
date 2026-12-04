@@ -47,7 +47,7 @@ The **core library** (C#, no I/O) holds the domain rules: applying operations, m
 |---|---|---|
 | Server | ASP.NET Core (current LTS or newer), EF Core | Known quantity; one controller or endpoint group per entity. |
 | Database | Azure SQL, Basic tier to start | Throwaway SQL Server container (Podman) for development, guarded so tools refuse non-local databases. |
-| UI | Svelte 5 (runes, no SvelteKit) + TypeScript (strict) + Vite, installable PWA | API client generated from `openapi.json` with oazapfts (gitignored, `npm run gen`). A framework-agnostic store (`src/lib/data/store.ts`) holds state, optimistic edits and stale-response guards; components only render it. Online-first is a stage, not the destination: the destination is the offline replica and outbox running the Core rules in the browser through the NetWasm module (`src/Wasm`, not yet wired into the UI; iOS check pending). Until then a reload mid-request loses the save. Auth is a TODO (Entra). See `sync.md` |
+| UI | Svelte 5 (runes, no SvelteKit) + TypeScript (strict) + Vite, installable PWA | API client generated from `openapi.json` with oazapfts (gitignored, `npm run gen`). A framework-agnostic store (`src/lib/data/store.ts`) holds state, optimistic edits and stale-response guards; components only render it. The UI reads and writes through the offline layer (`src/lib/sync`: replica, outbox and sync loop around the C# Core compiled to WebAssembly with NetWasm); `src/lib/data/engineApi.ts` presents it to the store as the same `Api` the REST client implements, and the app falls back to the REST client (online-only, and says so) if the core cannot load or another window already runs the engine. Service worker by `vite-plugin-pwa` (Workbox) precaches the shell and the core. Auth is a TODO (Entra). iOS check pending. See `sync.md` |
 | Sync core | C# class library, WASM in the browser | **Decided**: NetWasm, accepted risk (pre-1.0). Fallback: TypeScript port. |
 | Local storage | IndexedDB (via a small wrapper) | Replica, outbox, metadata. |
 | Auth | Entra sign-in restricted to the owner's personal Microsoft account | CLI later uses a revocable personal token stored outside the repo. |
@@ -119,7 +119,7 @@ Stage 1 (online): plain REST under `/api`, implemented in `src/WebApi/Api`: list
 - **Server clock.** A REST call has no client clock, so the server stamps one. It lives in `Meta.ServerClock` (never goes backwards, advanced inside the write transaction) and is first moved past every clock already stored on the entity being edited, so an edit made through the API is never silently lost to a device whose clock runs fast. The server's clocks use a fixed device id (`EntityWriter.ServerDevice`).
 - **Contract.** The API's OpenAPI document is committed as `src/WebApi/openapi.json`, and a test fails when the API drifts from it (`UPDATE_OPENAPI=1` rewrites it). The TypeScript client is generated from that file (oazapfts and `fetch`; the UI that uses it comes later) and is not committed. `/api/sync` is not generated: its wire format is `Core/Sync/SyncJson.cs` and the shared vectors.
 
-Stage 2 (offline): `POST /api/sync` with `{ deviceId, cursor, ops[] }`, returning `{ results[], changes[], cursor }`. Details in [`sync.md`](sync.md).
+Stage 2 (offline), implemented in `src/WebApi/Api/SyncEndpoint.cs`: `POST /api/sync` with `{ deviceId, cursor, ops[] }` (at most 500 operations, in the Core's wire JSON), returning `{ schemaVersion, results[], changes[], cursor, hasMore }`. One serialized transaction applies the operations under the Core's rules; `AppliedOp` makes a resent operation a `Duplicate`; a refused operation (`Rejected` with the Core's reason) does not block the others and is not remembered. A task or step must point at a parent that exists, deleted or not. `changes` are rows with `Seq` above the cursor, at most 500 per response (`hasMore` says to ask again). Details in [`sync.md`](sync.md).
 
 Rules: the API has no user model. It must never be reachable outside the sign-in layer, and tombstoning (not SQL `DELETE`) is the only deletion path.
 
@@ -176,7 +176,7 @@ tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
 | 1 | Export script and report | **Done 2026-12-03** (one-time, raw JSON kept outside the repo) |
 | 2 | Schema, importer, core, REST API | Sync-ready model from day one |
 | 3 | PWA (online-first), deploy, cut over | Replaces To Do for daily use |
-| 4 | WASM spike, then the offline layer | Spike first; see `sync.md` |
+| 4 | WASM spike, then the offline layer | Spike done; the offline layer is built and tested in a browser (see `sync.md` section 13); the iOS check is the open item |
 | 5 | Backup job | Could move earlier; cheap |
 | 6 | zsh CLI | Thin API client, last |
 
