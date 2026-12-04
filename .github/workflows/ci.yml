@@ -136,9 +136,11 @@ jobs:
           done
           docker logs sql
           exit 1
-      - name: Restore tools (dotnet-ef creates the scratch database)
+      - name: Restore the API and the tools (dotnet-ef creates the scratch database)
         working-directory: .
-        run: dotnet tool restore
+        run: |
+          dotnet restore src/WebApi
+          dotnet tool restore
       - name: Install the browser
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests (real API, real core, Chromium)
