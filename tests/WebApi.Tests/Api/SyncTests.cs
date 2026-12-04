@@ -44,6 +44,17 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
     private static Op CreateList(Guid device, Guid id, string name, long wall) =>
         Op.Create(NextOpId(), device, At(device, wall), 0, EntityKind.List, id, ImmutableDictionary<Field, FieldValue>.Empty.Add(Field.Name, FieldValue.Of(name)));
 
+    private static Op CreateFolder(Guid device, Guid id, string name, long wall) =>
+        Op.Create(NextOpId(), device, At(device, wall), 0, EntityKind.Folder, id, ImmutableDictionary<Field, FieldValue>.Empty.Add(Field.Name, FieldValue.Of(name)));
+
+    private static Op CreateListIn(Guid device, Guid id, string name, Guid folder, long wall) =>
+        Op.Create(
+            NextOpId(), device, At(device, wall), 0, EntityKind.List, id,
+            ImmutableDictionary<Field, FieldValue>.Empty.Add(Field.Name, FieldValue.Of(name)).Add(Field.FolderId, FieldValue.Of(folder)));
+
+    private static Op SetListFolder(Guid device, Guid id, FieldValue folder, long wall) =>
+        Op.Set(NextOpId(), device, At(device, wall), 0, EntityKind.List, id, Field.FolderId, folder);
+
     private static Op CreateTask(Guid device, Guid id, Guid listId, string title, long wall) =>
         Op.Create(
             NextOpId(), device, At(device, wall), 0, EntityKind.Task, id,
@@ -109,6 +120,45 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Equal("Buy stamps", Field_(ChangeOf(response, task), "Title"));
         Assert.Equal(response.GetProperty("changes").EnumerateArray().Max(c => c.GetProperty("seq").GetInt64()), response.GetProperty("cursor").GetInt64());
         Assert.Equal(HttpStatusCode.OK, await RestStatusAsync($"/api/tasks/{task}")); // the REST side sees what sync wrote
+    }
+
+    [Fact]
+    public async Task The_server_reports_the_schema_that_has_folders()
+    {
+        var response = await SyncAsync(Phone);
+
+        Assert.Equal(2, response.GetProperty("schemaVersion").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_folder_and_a_list_in_it_come_back_as_changes_and_the_list_can_leave()
+    {
+        var folder = Guid.NewGuid();
+        var list = Guid.NewGuid();
+
+        var response = await SyncAsync(Phone, CreateFolder(Phone, folder, "Home", 1000), CreateListIn(Phone, list, "Errands", folder, 1001));
+
+        Assert.Equal(["Applied", "Applied"], Statuses(response));
+        Assert.Equal("Home", Field_(ChangeOf(response, folder), "Name"));
+        Assert.Equal(folder.ToString(), Field_(ChangeOf(response, list), "FolderId"));
+
+        var left = await SyncAsync(Phone, SetListFolder(Phone, list, FieldValue.Null, 2000));
+        Assert.Equal(["Applied"], Statuses(left));
+        Assert.Equal("null", ChangeOf(left, list).GetProperty("fields").GetProperty("FolderId").GetProperty("t").GetString());
+        Assert.Equal(HttpStatusCode.OK, await RestStatusAsync($"/api/lists/{list}")); // REST sees what sync wrote
+    }
+
+    [Fact]
+    public async Task A_list_may_point_at_a_deleted_folder_but_not_at_one_that_never_existed()
+    {
+        var folder = Guid.NewGuid();
+        await SyncAsync(Phone, CreateFolder(Phone, folder, "Home", 1000));
+        await SyncAsync(Phone, Op.Delete(NextOpId(), Phone, At(Phone, 2000), 0, EntityKind.Folder, folder));
+
+        var response = await SyncAsync(
+            Phone, CreateListIn(Phone, Guid.NewGuid(), "Late arrival", folder, 3000), CreateListIn(Phone, Guid.NewGuid(), "Nowhere", Guid.NewGuid(), 3001));
+
+        Assert.Equal(["Applied", "Rejected"], Statuses(response));
     }
 
     [Fact]

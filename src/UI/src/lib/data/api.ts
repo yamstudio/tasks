@@ -1,6 +1,8 @@
 import type {
   CreateTaskRequest,
+  FolderDto,
   ListDto,
+  PatchFolderRequest,
   PatchListRequest,
   PatchStepRequest,
   PatchTaskRequest,
@@ -20,6 +22,10 @@ export interface TaskQuery {
 
 /** What the store needs from the server. The HTTP implementation is `httpApi`; tests use a fake. */
 export interface Api {
+  getFolders(): Promise<FolderDto[]>;
+  createFolder(name: string): Promise<FolderDto>;
+  patchFolder(id: string, patch: PatchFolderRequest): Promise<FolderDto>;
+  deleteFolder(id: string): Promise<void>;
   getLists(): Promise<ListDto[]>;
   createList(name: string): Promise<ListDto>;
   patchList(id: string, patch: PatchListRequest): Promise<ListDto>;

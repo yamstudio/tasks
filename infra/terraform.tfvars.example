@@ -7,6 +7,6 @@ sql_admin_object_id = "00000000-0000-0000-0000-000000000000"
 # Output signin_client_id of infra/identity.
 aad_client_id = "00000000-0000-0000-0000-000000000000"
 # Optional; region of the App Service plan and web app (default: the resource group's). Quota is per region.
-# web_location = "westus3"
+# web_location = "<region name>"
 # Optional; B1 (Linux, paid) is the default. "F1" is free but needs free-tier quota, which a new subscription may not have.
 # app_service_sku = "B1"

@@ -93,6 +93,7 @@ const FIELD_ORDER: Field[] = [
   'Name',
   'ListId',
   'TaskId',
+  'FolderId',
   'Title',
   'Notes',
   'DueDate',
@@ -103,6 +104,7 @@ const FIELD_ORDER: Field[] = [
 const defaultRetryMs = (failures: number) => Math.min(60_000, 1000 * 2 ** (failures - 1));
 
 function parentOf(kind: Kind): { field: Field; kind: Kind } | null {
+  if (kind === 'List') return { field: 'FolderId', kind: 'Folder' };
   if (kind === 'Task') return { field: 'ListId', kind: 'List' };
   if (kind === 'Step') return { field: 'TaskId', kind: 'Task' };
   return null;
@@ -231,7 +233,7 @@ export function createEngine(options: EngineOptions): Engine {
     const value =
       op.kind === 'Create' ? op.values?.[parent.field] : op.field === parent.field ? op.value : undefined;
     if (value?.t === 'id' && !working.has(value.v) && !visible.has(value.v)) {
-      return `The ${parent.kind === 'List' ? 'list' : 'task'} does not exist.`;
+      return `The ${parent.kind.toLowerCase()} does not exist.`;
     }
     return null;
   }

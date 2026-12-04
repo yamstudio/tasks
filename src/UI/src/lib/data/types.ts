@@ -1,6 +1,8 @@
 export type {
   CreateTaskRequest,
+  FolderDto,
   ListDto,
+  PatchFolderRequest,
   PatchListRequest,
   PatchStepRequest,
   PatchTaskRequest,

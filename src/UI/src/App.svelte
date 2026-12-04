@@ -97,8 +97,10 @@
       {#key currentList.id}
         <ListHeader
           list={currentList}
+          folders={ui.folders}
           onrename={(name) => store.renameList(currentList.id, name)}
           ondelete={() => store.deleteList(currentList.id)}
+          onmove={(folderId) => store.moveList(currentList.id, folderId)}
         />
       {/key}
     {:else if ui.query !== ''}

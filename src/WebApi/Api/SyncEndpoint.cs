@@ -128,6 +128,7 @@ public static class SyncEndpoint
 
         SyncEntity? row = kind switch
         {
+            EntityKind.Folder => await db.Folders.SingleOrDefaultAsync(x => x.Id == id, ct),
             EntityKind.List => await db.Lists.SingleOrDefaultAsync(x => x.Id == id, ct),
             EntityKind.Task => await db.Tasks.SingleOrDefaultAsync(x => x.Id == id, ct),
             _ => await db.Steps.SingleOrDefaultAsync(x => x.Id == id, ct),
@@ -145,6 +146,7 @@ public static class SyncEndpoint
     {
         var (parentKind, field, name) = op.Entity switch
         {
+            EntityKind.List => (EntityKind.Folder, Field.FolderId, "folder"),
             EntityKind.Task => (EntityKind.List, Field.ListId, "list"),
             EntityKind.Step => (EntityKind.Task, Field.TaskId, "task"),
             _ => (EntityKind.List, Field.Name, ""),
@@ -166,6 +168,7 @@ public static class SyncEndpoint
     private static async Task<(List<SyncChange> Changes, long Cursor, bool HasMore)> PullAsync(TasksDbContext db, long cursor, CancellationToken ct)
     {
         var rows = new List<SyncEntity>();
+        rows.AddRange(await db.Folders.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
         rows.AddRange(await db.Lists.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
         rows.AddRange(await db.Tasks.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
         rows.AddRange(await db.Steps.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));

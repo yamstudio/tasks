@@ -20,9 +20,20 @@ public abstract class SyncEntity
     public string Clocks { get; set; } = "{}";
 }
 
+/// <summary>A folder groups lists in the sidebar. Flat (no nesting); a list is in at most one.</summary>
+public sealed class Folder : SyncEntity
+{
+    public string Name { get; set; } = "";
+}
+
 public sealed class TaskList : SyncEntity
 {
     public string Name { get; set; } = "";
+
+    /// <summary>Null means the list is in no folder. A deleted folder's lists are shown as unfoldered, not changed.</summary>
+    public Guid? FolderId { get; set; }
+
+    public Folder? Folder { get; set; }
 }
 
 public sealed class TaskItem : SyncEntity
@@ -63,7 +74,7 @@ public sealed class Meta
 
     public long Seq { get; set; }
 
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
 
     /// <summary>
     /// The last clock the server stamped on an edit that came through REST (which carries no client clock), as a

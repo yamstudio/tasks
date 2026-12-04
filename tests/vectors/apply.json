@@ -704,6 +704,484 @@
         ],
         "state": null
       }
+    },
+    {
+      "name": "folder create trims the name",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000101",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Folder",
+          "entityId": "33333333-0000-0000-0000-0000000000f1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "  Home  "
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Folder",
+          "id": "33333333-0000-0000-0000-0000000000f1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "empty folder name is rejected",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000102",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Folder",
+          "entityId": "33333333-0000-0000-0000-0000000000f1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "   "
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Rejected/InvalidValue"
+        ],
+        "state": null
+      }
+    },
+    {
+      "name": "list created in a folder",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000103",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "id",
+              "v": "33333333-0000-0000-0000-0000000000f1"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "id",
+              "v": "33333333-0000-0000-0000-0000000000f1"
+            }
+          },
+          "clocks": {
+            "FolderId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "list created without a folder has no folder",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000104",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "list moved between folders and out again",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000105",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000106",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "33333333-0000-0000-0000-0000000000f1"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000107",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "33333333-0000-0000-0000-0000000000f2"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000108",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000004000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "null"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:04.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "FolderId": "0000000004000:000000:aaaaaaaa000000000000000000000001",
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000004000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "later folder move wins in any arrival order",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000109",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000110",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "33333333-0000-0000-0000-0000000000f2"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000111",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "33333333-0000-0000-0000-0000000000f1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Unchanged/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "id",
+              "v": "33333333-0000-0000-0000-0000000000f2"
+            }
+          },
+          "clocks": {
+            "FolderId": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000003000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "the empty id is not a folder",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000112",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000113",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "00000000-0000-0000-0000-000000000000"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Rejected/InvalidValue"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Chores"
+            },
+            "FolderId": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "a task has no folder field",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000114",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "33333333-0000-0000-0000-0000000000f1"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Sweep"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000115",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-0000000000a1",
+          "field": "FolderId",
+          "value": {
+            "t": "id",
+            "v": "33333333-0000-0000-0000-0000000000f1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Rejected/InvalidField"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-0000000000a1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "33333333-0000-0000-0000-0000000000f1"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Sweep"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
     }
   ]
 }

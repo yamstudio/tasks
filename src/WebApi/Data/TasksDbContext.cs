@@ -12,6 +12,8 @@ namespace YamStudio.Theseus.WebApi.Data;
 /// </summary>
 public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : DbContext(options)
 {
+    public DbSet<Folder> Folders => Set<Folder>();
+
     public DbSet<TaskList> Lists => Set<TaskList>();
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
@@ -92,14 +94,23 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
+        ConfigureSynced<Folder>(modelBuilder);
         ConfigureSynced<TaskList>(modelBuilder);
         ConfigureSynced<TaskItem>(modelBuilder);
         ConfigureSynced<TaskStep>(modelBuilder);
+
+        modelBuilder.Entity<Folder>(e =>
+        {
+            e.ToTable("Folder");
+            e.Property(x => x.Name).HasMaxLength(200);
+        });
 
         modelBuilder.Entity<TaskList>(e =>
         {
             e.ToTable("TaskList");
             e.Property(x => x.Name).HasMaxLength(200);
+            e.HasOne(x => x.Folder).WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.FolderId);
         });
 
         modelBuilder.Entity<TaskItem>(e =>
@@ -125,7 +136,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.ServerClock).HasMaxLength(64).HasDefaultValue("");
-            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 1 });
+            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 2 });
         });
 
         modelBuilder.Entity<AppliedOp>(e =>

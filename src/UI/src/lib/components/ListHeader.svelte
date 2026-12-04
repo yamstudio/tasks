@@ -1,13 +1,18 @@
 <script lang="ts">
   import { focusOnMount } from '../attach';
-  import type { ListDto } from '../data/types';
+  import type { FolderDto, ListDto } from '../data/types';
 
   interface Props {
     list: ListDto;
+    folders: FolderDto[];
     onrename: (name: string) => void;
     ondelete: () => void;
+    onmove: (folderId: string | null) => void;
   }
-  let { list, onrename, ondelete }: Props = $props();
+  let { list, folders, onrename, ondelete, onmove }: Props = $props();
+
+  // A list whose folder was deleted keeps the stale id; it is shown (and picked) as "No folder".
+  const current = $derived(folders.some((f) => f.id === list.folderId) ? list.folderId : null);
 
   let mode = $state<'view' | 'rename' | 'confirm-delete'>('view');
   let draft = $state('');
@@ -59,6 +64,19 @@
       <span class="actions">
         <button type="button" onclick={startRename}>Rename</button>
         <button type="button" onclick={() => (mode = 'confirm-delete')}>Delete</button>
+        <span class="folder-pick">
+          <label for="list-folder">Folder</label>
+          <select
+            id="list-folder"
+            value={current ?? ''}
+            onchange={(e) => onmove(e.currentTarget.value === '' ? null : e.currentTarget.value)}
+          >
+            <option value="">No folder</option>
+            {#each folders as folder (folder.id)}
+              <option value={folder.id}>{folder.name}</option>
+            {/each}
+          </select>
+        </span>
       </span>
     {/if}
   {/if}
@@ -98,6 +116,18 @@
     align-items: baseline;
     font-size: 0.9rem;
     color: var(--muted);
+  }
+  .folder-pick {
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+  }
+  select {
+    font: inherit;
+    color: var(--accent-text);
+    background: transparent;
+    border: 0;
+    max-width: 12rem;
   }
   button {
     color: var(--accent-text);

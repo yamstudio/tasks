@@ -113,6 +113,7 @@ public sealed class EntityWriter(TasksDbContext db, TimeProvider time)
 
     private async Task<SyncEntity?> LoadAsync(EntityKind kind, Guid id, CancellationToken cancellationToken) => kind switch
     {
+        EntityKind.Folder => await db.Folders.SingleOrDefaultAsync(x => x.Id == id, cancellationToken),
         EntityKind.List => await db.Lists.SingleOrDefaultAsync(x => x.Id == id, cancellationToken),
         EntityKind.Task => await db.Tasks.SingleOrDefaultAsync(x => x.Id == id, cancellationToken),
         _ => await db.Steps.SingleOrDefaultAsync(x => x.Id == id, cancellationToken),
@@ -121,6 +122,12 @@ public sealed class EntityWriter(TasksDbContext db, TimeProvider time)
     /// <summary>The parents a write points at must exist and be alive (the Core cannot know; it has no database).</summary>
     private async Task<string?> CheckParentsAsync(EntityKind kind, ImmutableDictionary<Field, FieldValue> values, CancellationToken cancellationToken)
     {
+        if (kind == EntityKind.List && values.TryGetValue(Field.FolderId, out var folder) && folder is IdValue folderId
+            && !await db.Folders.AnyAsync(f => f.Id == folderId.Value && f.DeletedAt == null, cancellationToken))
+        {
+            return "The folder does not exist.";
+        }
+
         if (kind == EntityKind.Task && values.TryGetValue(Field.ListId, out var list) && list is IdValue listId
             && !await db.Lists.AnyAsync(l => l.Id == listId.Value && l.DeletedAt == null, cancellationToken))
         {
