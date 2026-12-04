@@ -70,11 +70,11 @@ Every synced table has the same bookkeeping columns:
 
 **`TaskList`**: `Name`. No manual order and no groups (owner decision, 2026-12-03): lists sort by name or recent activity, to be decided in the UI.
 
-**`TaskItem`**: `ListId`, `Title`, `Notes` (nullable plain text; the export has no HTML notes), `DueDate` (a calendar date: the export's due dates carry no time of day), `Starred` (bool), `CompletedAt` (null = open). No manual order: open tasks sort by `CreatedAt` (direction to decide).
+**`TaskItem`**: `ListId`, `Title`, `Notes` (nullable plain text; the export has no HTML notes), `DueDate` (a calendar date; the importer takes the date part of the export's due instants, see `import.md`), `Starred` (bool), `CompletedAt` (null = open). No manual order: open tasks sort by `CreatedAt` (direction to decide).
 
 **`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`. Flat checklist, one level. **Decided (2026-12-04): built after the first schema, before the importer (done: table `Step`, class `TaskStep`, since `Step` is a reserved word in other .NET languages).** The export uses subtasks very little, but the importer must preserve the structure of the imported data, so no import runs until `Step` exists. It is an additive migration.
 
-**Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, list groups, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links on a few tasks) are **proposed** to be appended to `Notes` as plain text during import.
+**Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, list groups, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links back to the source email on tasks created by flagging an email) are not imported (decided 2026-12-04).
 
 ### Relationships
 
@@ -83,7 +83,7 @@ TaskList 1 ──< TaskItem 1 ──< Step
 
 Meta          one row: Seq counter, schema version   (no relations)
 AppliedOp     OpId, DeviceId, AppliedAt              (no FK; idempotency log)
-ImportMap     Kind, SourceId -> EntityId             (soft pointer to any entity)
+ImportMap     EntityId (key), Kind + SourceId unique (soft pointer to any entity)
 ```
 
 The only foreign keys are `TaskItem.ListId` and `Step.TaskId`, with no cascades: deletion is tombstoning. Every synced table carries the bookkeeping columns above.
@@ -100,7 +100,7 @@ A SQL sequence would break the cursor: a transaction can take Seq 5, a second ta
 ### Infrastructure tables
 
 - `AppliedOp(OpId, DeviceId, AppliedAt)`: idempotency record for sync operations.
-- `ImportMap(Kind, SourceId, EntityId)`: maps Microsoft Graph ids to our ids so re-importing is idempotent and an incremental final import is possible.
+- `ImportMap(EntityId, Kind, SourceId)`: maps Microsoft Graph ids to our ids so re-importing is idempotent and an incremental final import is possible. Graph ids are case-sensitive and many differ only by case, so `SourceId` has a binary collation and uniqueness is a unique index on `(Kind, SourceId)`; the entity id is the key because EF's identity map would otherwise fold ids that differ only by case.
 
 ### Rules
 
@@ -189,9 +189,9 @@ This repository is **public**. The owner's real data (imported or created later)
 
 ## 15. Open questions
 
-Resolved by the first export (2026-12-03), in general terms: notes are plain text; due dates are date-only; subtasks are almost unused; no recurring tasks, categories or attachments; reminders exist but are not modeled; a few tasks carry links; one list is very large; migrated tasks share a creation day (originals lost).
+Resolved by the first export (2026-12-03), in general terms: notes are plain text; due dates are date-only; subtasks are almost unused; no recurring tasks, categories or attachments; reminders exist but are not modeled; some tasks carry links back to source emails; one list is very large; migrated tasks share a creation day (originals lost).
 
-1. How to import linked resources (proposed: append to notes). `Step` is decided: built before the importer.
+1. ~~Linked resources~~ Decided: not imported. ~~`Step`~~ Decided: built before the importer. (No open importer questions remain.)
 2. ~~Marking migration-day creation times~~ Decided: import as is, no flag.
 3. Edit versus delete conflict rule (proposed: edit wins).
 4. App Service tier; whether the free Azure SQL offer is still available and suitable.

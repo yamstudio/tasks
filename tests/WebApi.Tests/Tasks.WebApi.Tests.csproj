@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi\Tasks.WebApi.csproj" />
+    <ProjectReference Include="..\..\src\Importer\Tasks.Importer.csproj" />
   </ItemGroup>
 
 </Project>

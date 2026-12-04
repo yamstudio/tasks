@@ -137,10 +137,16 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
         modelBuilder.Entity<ImportMap>(e =>
         {
             e.ToTable("ImportMap");
-            e.HasKey(x => new { x.Kind, x.SourceId });
+
+            // One source item maps to one entity, so the entity id is the key. A composite string key would
+            // make EF's identity map treat ids that differ only by case as the same row.
+            e.HasKey(x => x.EntityId);
+            e.Property(x => x.EntityId).ValueGeneratedNever();
             e.Property(x => x.Kind).HasMaxLength(20);
-            e.Property(x => x.SourceId).HasMaxLength(200);
-            e.HasIndex(x => x.EntityId);
+
+            // Graph ids are case-sensitive and many differ only by case; the default collation would treat them as equal.
+            e.Property(x => x.SourceId).HasMaxLength(200).UseCollation("Latin1_General_100_BIN2");
+            e.HasIndex(x => new { x.Kind, x.SourceId }).IsUnique();
         });
     }
 
