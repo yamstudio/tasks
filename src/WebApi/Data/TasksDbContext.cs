@@ -16,6 +16,8 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
+    public DbSet<TaskStep> Steps => Set<TaskStep>();
+
     public DbSet<Meta> Meta => Set<Meta>();
 
     public DbSet<AppliedOp> AppliedOps => Set<AppliedOp>();
@@ -92,6 +94,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
 
         ConfigureSynced<TaskList>(modelBuilder);
         ConfigureSynced<TaskItem>(modelBuilder);
+        ConfigureSynced<TaskStep>(modelBuilder);
 
         modelBuilder.Entity<TaskList>(e =>
         {
@@ -107,6 +110,14 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.Property(x => x.DueDate).HasColumnType("date");
             e.HasOne(x => x.List).WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ListId, x.CompletedAt });
+        });
+
+        modelBuilder.Entity<TaskStep>(e =>
+        {
+            e.ToTable("Step");
+            e.Property(x => x.Title).HasMaxLength(500);
+            e.HasOne(x => x.Item).WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.TaskId);
         });
 
         modelBuilder.Entity<Meta>(e =>

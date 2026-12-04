@@ -43,6 +43,19 @@ public sealed class TaskItem : SyncEntity
     public DateTime? CompletedAt { get; set; }
 }
 
+/// <summary>A subtask: a flat, one-level checklist item under a task.</summary>
+public sealed class TaskStep : SyncEntity
+{
+    public Guid TaskId { get; set; }
+
+    public TaskItem? Item { get; set; }
+
+    public string Title { get; set; } = "";
+
+    /// <summary>Null means open.</summary>
+    public DateTime? CompletedAt { get; set; }
+}
+
 /// <summary>Single row: the <c>Seq</c> counter and the schema version served to clients.</summary>
 public sealed class Meta
 {

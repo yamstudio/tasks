@@ -72,21 +72,21 @@ Every synced table has the same bookkeeping columns:
 
 **`TaskItem`**: `ListId`, `Title`, `Notes` (nullable plain text; the export has no HTML notes), `DueDate` (a calendar date: the export's due dates carry no time of day), `Starred` (bool), `CompletedAt` (null = open). No manual order: open tasks sort by `CreatedAt` (direction to decide).
 
-**`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`. Flat checklist, one level. **Decided (2026-12-04): built as a later phase, but before the importer.** The export uses subtasks very little, but the importer must preserve the structure of the imported data, so no import runs until `Step` exists. It is an additive migration.
+**`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`. Flat checklist, one level. **Decided (2026-12-04): built after the first schema, before the importer (done: table `Step`, class `TaskStep`, since `Step` is a reserved word in other .NET languages).** The export uses subtasks very little, but the importer must preserve the structure of the imported data, so no import runs until `Step` exists. It is an additive migration.
 
 **Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, list groups, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links on a few tasks) are **proposed** to be appended to `Notes` as plain text during import.
 
 ### Relationships
 
 ```
-TaskList 1 ──< TaskItem 1 ──< Step      (Step: later phase, before the importer)
+TaskList 1 ──< TaskItem 1 ──< Step
 
 Meta          one row: Seq counter, schema version   (no relations)
 AppliedOp     OpId, DeviceId, AppliedAt              (no FK; idempotency log)
 ImportMap     Kind, SourceId -> EntityId             (soft pointer to any entity)
 ```
 
-The only foreign keys are `TaskItem.ListId` (and later `Step.TaskId`), with no cascades: deletion is tombstoning. Every synced table carries the bookkeeping columns above.
+The only foreign keys are `TaskItem.ListId` and `Step.TaskId`, with no cascades: deletion is tombstoning. Every synced table carries the bookkeeping columns above.
 
 ### How `Seq` is assigned
 
