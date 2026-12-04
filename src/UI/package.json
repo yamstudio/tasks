@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "gen": "oazapfts --optimistic ../WebApi/openapi.json src/lib/api/generated.ts",
+    "gen": "mkdir -p src/lib/api && oazapfts --optimistic ../WebApi/openapi.json src/lib/api/generated.ts",
     "dev": "npm run gen && vite",
     "build": "npm run gen && vite build",
     "preview": "vite preview",
