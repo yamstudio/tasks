@@ -44,21 +44,21 @@ called from. Never widen one to cover another.
 |---|---|---|---|
 | `theseus-export` | the Microsoft To Do export script (`docs/import.md`); a public client for personal Microsoft accounts, no secret | delegated Graph `Tasks.Read` (read-only), consented by the owner at sign-in | nothing |
 | `theseus-plan` | `terraform plan` on pull requests | Reader on the resource group; Storage Blob Data Reader on the app-state container | |
-| `theseus-infra` | `terraform apply` in a release (approval-gated environment) | Reader on the resource group (to look it up); Storage Blob Data Contributor on the app-state container | Contributor on the App Service plan, web app and SQL server (each one) |
-| `theseus-deploy` | the release deploy job | nothing yet | Website Contributor on the web app only |
-| `theseus-migrate` | the release migration job | nothing yet | a custom role limited to SQL firewall rules on the SQL server, plus a database user created by hand |
+| `theseus-infra` | `terraform apply` in a release (approval-gated environment) | Reader on the resource group; Storage Blob Data Contributor on the app-state container; Contributor on the App Service plan, the web app and the SQL server (each one); Managed Identity Operator on the sign-in identity | |
+| `theseus-deploy` | the release deploy job | Website Contributor on the web app only | |
+| `theseus-migrate` | the release migration job | a custom role limited to SQL firewall rules on the SQL server, plus a database user created by hand | |
+| `theseus-web` | the sign-in page: an app registration, not a CI identity (`infra/identity/signin.tf`, `prevent_destroy`) | "assignment required" with the owner as the one assigned user; trusts the managed identity `theseus-web-signin` (no client secret) | |
 
 The CI identities trust exactly one GitHub subject each (a pull request, or one environment); the subjects are in
-`infra/identity/main.tf`. The grants table in that file is the source of truth for what each may do. The app layer's
-resources do not exist yet, so the rows that refer to them, and the `theseus-web` sign-in app registration with its
-managed identity and "assignment required" setting, are added with the app layer.
+`infra/identity/main.tf`. The grants table in that file is the source of truth for what each may do. Rows that name a resource of
+the app layer (plan, web app, SQL server) apply only when `app_layer_applied` is true; see the first-deploy order below.
 
 Client ids are public identifiers, but they name the owner's tenant, so they go in `~/.config/tasks/export.env` (the
 export one) or into GitHub variables, and never into the repo.
 
 ## What GitHub will hold (same model as the owner's other infrastructure)
 
-Not set up yet; this is the plan the app layer will follow.
+The plan the app layer follows (set up by the owner, step 4 below).
 
 | Kind | Name | Where | What |
 |---|---|---|---|
@@ -96,10 +96,46 @@ never managed by Terraform here). Use placeholders below; the real names stay in
 The account is private, versioned, Entra-only (no shared keys) and soft-delete protected, and its resources carry
 `prevent_destroy`. Every later apply uses the remote state as usual (`terraform init -backend-config=backend.hcl`).
 
+## First deploy (owner, in this order)
+
+CI can change the app layer's resources but cannot create a top-level one, and this layer can grant rights only on
+resources that exist, so the first time goes in three steps.
+
+1. **Identity layer, part one.** In `infra/identity/terraform.tfvars` add `sql_server_name` (the SQL server's name; the
+   app layer creates it) and `web_url` (the web app's address, `https://theseusweb.` plus App Service's domain). `terraform plan`, read it, `terraform apply`. This creates the `theseus-web` registration, the
+   `theseus-web-signin` managed identity, "assignment required" with your assignment, and the sign-in output
+   (`terraform output signin_client_id`). The role grants on the app's resources are skipped
+   (`app_layer_applied` is false).
+2. **App layer, once, from the laptop.** In `infra/`, copy `terraform.tfvars.example` and `backend.hcl.example`, fill them in
+   (`aad_client_id` is the output above; the SQL admin is you), `terraform init -backend-config=backend.hcl`,
+   `terraform plan`, read it, `terraform apply`. It creates the plan, web app, SQL server (Entra-only), firewall rule for Azure
+   services and the database.
+3. **Identity layer, part two.** Set `app_layer_applied = true` in `infra/identity/terraform.tfvars`, `plan`, `apply`:
+   it creates the custom firewall-rule role and the grants on the plan, web app and SQL server.
+4. **Database users** (manual: Terraform cannot create SQL users and the server is Entra-only). In the Azure portal's query
+   editor, or `sqlcmd` with Entra sign-in, connect to the database as the SQL admin (you) and run:
+   ```sql
+   CREATE USER [theseusweb] FROM EXTERNAL PROVIDER;      -- the web app's system-assigned identity
+   ALTER ROLE db_datareader ADD MEMBER [theseusweb];
+   ALTER ROLE db_datawriter ADD MEMBER [theseusweb];
+
+   CREATE USER [theseus-migrate] FROM EXTERNAL PROVIDER; -- the CI migration identity
+   ALTER ROLE db_ddladmin   ADD MEMBER [theseus-migrate]; -- create and alter tables
+   ALTER ROLE db_datareader ADD MEMBER [theseus-migrate]; -- read the migrations history
+   ALTER ROLE db_datawriter ADD MEMBER [theseus-migrate]; -- record applied migrations
+   ```
+   Deliberately not `db_owner`. If `FROM EXTERNAL PROVIDER` cannot find the principal, create the user with
+   `WITH SID = <client id as binary(16)>, TYPE = E` instead. Delete the temporary client-IP firewall rule the query editor
+   adds. The first migrations are applied by the first release's `migrate` job (not yet written).
+5. **GitHub.** Environments `production` (deploy), `production-migrations` and `production-infra`, each with you as
+   required reviewer where gated and a deployment rule that allows `v*` tags. Set the variables and secrets in the table
+   above (`gh secret set TF_VARS < infra/terraform.tfvars`, likewise `TF_BACKEND`).
+
 ## Do not
 
 - **Destroy or remove from state the state account or its containers.** They hold the state itself.
 - **Delete or recreate `theseus-export` while an export is in progress.**
+- **Delete or recreate `theseus-web`.** Losing it locks everyone out of the app.
 - **Make a CI identity able to apply `infra/identity/`.** See the rule above.
 - **Commit** `terraform.tfvars`, `backend.hcl`, state, or any name or id from them.
 - **Add a client secret** to any registration here. If something seems to need one, stop and ask.
