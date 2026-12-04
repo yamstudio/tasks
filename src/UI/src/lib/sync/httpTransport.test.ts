@@ -49,4 +49,27 @@ describe('the HTTP transport', () => {
 
     await expect(transport.sync(request)).rejects.toBeDefined();
   });
+
+  it('reports a redirect to the login page, or a web page instead of JSON, as a 401', async () => {
+    const redirect = createHttpTransport({
+      fetch: () =>
+        Promise.resolve(Object.defineProperty(new Response(null), 'type', { value: 'opaqueredirect' })),
+    });
+    await expect(redirect.sync(request)).rejects.toMatchObject({ name: 'HttpFailure', status: 401 });
+
+    const page = createHttpTransport({
+      fetch: () =>
+        Promise.resolve(new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } })),
+    });
+    await expect(page.sync(request)).rejects.toMatchObject({ name: 'HttpFailure', status: 401 });
+  });
+
+  it('does not follow redirects', async () => {
+    let init: RequestInit | undefined;
+    const transport = createHttpTransport({
+      fetch: (_url, i) => ((init = i), Promise.resolve(Response.json(response))),
+    });
+    await transport.sync(request);
+    expect(init?.redirect).toBe('manual');
+  });
 });

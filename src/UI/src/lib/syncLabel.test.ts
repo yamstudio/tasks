@@ -34,6 +34,12 @@ describe('describeSync', () => {
     });
   });
 
+  it('says when the sign-in has expired and changes are waiting', () => {
+    expect(label({ pending: 2, problem: { kind: 'auth', message: 'x' } }).text).toBe(
+      'Signed out: sign in to sync (2 changes waiting)',
+    );
+  });
+
   it('tells a server problem, a too-old app, and a storage problem apart', () => {
     expect(label({ problem: { kind: 'server', message: 'x' } }).text).toBe('Sync problem');
     expect(label({ problem: { kind: 'update', message: 'x' } }).text).toBe('Update the app to keep syncing');

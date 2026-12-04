@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using YamStudio.Theseus.Core.Safety;
+using YamStudio.Theseus.WebApi;
 using YamStudio.Theseus.WebApi.Api;
 using YamStudio.Theseus.WebApi.Data;
 
@@ -9,7 +10,9 @@ var builder = WebApplication.CreateBuilder(args);
 // The connection string comes from the environment (see scripts/dev-db.zsh) and never from a file in the repo.
 var connectionString = builder.Configuration["TASKS_DB_CONNECTION"]
     ?? throw new InvalidOperationException("TASKS_DB_CONNECTION is not set. Locally: set -a; source ~/.config/tasks/dev-db.env; set +a");
-DatabaseGuard.EnsureAllowed(connectionString, allowRemote: builder.Environment.IsProduction());
+// A remote database is reachable only from the real host (App Service sets WEBSITE_SITE_NAME) or when a person opts in for
+// one command (the release's migration step). The ASP.NET environment name is not used: it defaults to Production.
+DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllowed(builder.Configuration));
 builder.Services.AddDbContext<TasksDbContext>(o => o.UseSqlServer(connectionString));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<EntityWriter>();
@@ -19,9 +22,20 @@ builder.Services.AddOpenApi(o => o.OpenApiVersion = Microsoft.OpenApi.OpenApiSpe
 
 var app = builder.Build();
 
+// The built UI is published next to the app in a `static` folder (absent in development, where Vite serves it).
+var staticRoot = builder.Configuration["TASKS_UI_ROOT"] ?? Path.Combine(AppContext.BaseDirectory, "static");
+if (Directory.Exists(staticRoot))
+{
+    app.UseStaticUi(staticRoot);
+}
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapApi();
 app.MapOpenApi();
+if (Directory.Exists(staticRoot))
+{
+    app.MapStaticUiFallback(staticRoot);
+}
 
 app.Run();
 

@@ -127,6 +127,10 @@ Rules: the API has no user model. It must never be reachable outside the sign-in
 
 Entra sign-in in front of the whole app, limited to one personal Microsoft account. Risks to verify in the spike: sign-in redirects inside an iOS Home Screen web app (cookies can be isolated from the browser's), and how API calls authenticate while the app runs offline. Fallback if the sign-in flow is unworkable in an installed iOS app: a longer-lived app token issued after one sign-in and stored by the app, with a server-side revoke.
 
+**Expired sign-in (decided 2026-12-04).** The host's sign-in answers an expired session with a redirect to the login page, not a 401. The sync transport does not follow redirects: a redirect, or a web page where JSON was expected, becomes a 401, the engine records an `auth` problem ("Signed out: sign in to sync"), keeps everything it has and retries, and Diagnostics offers a full-page "Sign in again" link. Pending changes are never dropped because of it. The online-only REST client does not do this yet.
+
+**Hosting and the database guard.** One App Service serves the API and the built UI (a `static` folder next to the app; `TASKS_UI_ROOT` overrides it). Only the bundler's hashed files under `/assets` are cached for good; the shell, service worker, manifest and WebAssembly core are revalidated each time. A remote database is allowed only on App Service (`WEBSITE_SITE_NAME`) or with `TASKS_ALLOW_REMOTE_DB=1` for one command (the release's migration step); the ASP.NET environment name plays no part. The app signs in to Azure SQL with its managed identity (`Authentication="Active Directory Default"`, the driver's Azure extension package is a dependency).
+
 The CLI (late) authenticates with a revocable personal token kept in `~/.config/`, never in the repository.
 
 ## 8. Offline and sync

@@ -187,6 +187,20 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(phone.engine.getStatus().pending).toBe(2);
     });
 
+    it('keeps every change when the sign-in expires, and syncs them once it is back', async () => {
+      const world = createWorld(core);
+      const { phone } = await twoDevices(world);
+      listWithTask(phone);
+
+      world.server.faults.push('http-401');
+      await phone.engine.syncNow();
+      expect(phone.engine.getStatus()).toMatchObject({ pending: 2, problem: { kind: 'auth' } });
+      expect(phone.scheduler.pending()).toBe(1); // it keeps retrying, so signing in on another tab is enough
+
+      await phone.engine.syncNow();
+      expect(phone.engine.getStatus()).toMatchObject({ pending: 0, problem: null });
+    });
+
     it('an app killed mid-sync resumes from its outbox and the server recognizes what it already took', async () => {
       const world = createWorld(core);
       const { phone } = await twoDevices(world);
