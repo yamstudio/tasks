@@ -196,9 +196,17 @@ public static class SyncJson
             fields[field] = value;
         }
 
-        foreach (var required in FieldRules.FieldsOf(kind))
+        // A state stored before a field existed (an app that synced with an older server, a row an older server wrote)
+        // has no such field: it reads as the field's default. Only a field the entity cannot exist without is required.
+        foreach (var field in FieldRules.FieldsOf(kind))
         {
-            Require(fields.ContainsKey(required), $"fields is missing {required}.");
+            if (fields.ContainsKey(field))
+            {
+                continue;
+            }
+
+            Require(!FieldRules.RequiredOn(kind).Contains(field), $"fields is missing {field}.");
+            fields[field] = FieldRules.DefaultOf(field);
         }
 
         Require(ClocksJson.TryRead(Property(e, "clocks").GetRawText(), out var clocks, out var life), "clocks is malformed.");
