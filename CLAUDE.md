@@ -12,18 +12,15 @@ Tasks: a personal to-do app for one user, replacing Microsoft To Do (retiring 20
 - Terraform tfvars, backend config and state hold environment names and ids (tenant, subscription, resource group, owner's object id): gitignored, never committed or pasted, in anything public.
 
 ## Status and next steps
-Design, guardrails, CI, the identity layer and the one-time export are **done** (as of 2026-12-03). No C# or UI code exists yet. **The next real work is the C# side.** Decided (details in `docs/`): real database; .NET server; React PWA, online-first and then offline; C# sync core compiled to WASM (spike first, TypeScript fallback); Entra sign-in; Azure SQL; Terraform in two layers; backup outside the DB; a deliberately small data model (lists, tasks, notes, star, due date, done; no groups, manual order, reminders, recurrence or attachments).
+Design, guardrails, CI, the identity layer, the one-time export, the .NET scaffold, the local dev database and the schema (including `Step`) are **done** (as of 2026-12-04). Decided (details in `docs/`): real database; .NET server; React PWA, online-first and then offline; C# sync core compiled to WASM (spike first, TypeScript fallback); Entra sign-in; Azure SQL; Terraform in two layers; backup outside the DB; a deliberately small data model (lists, tasks, steps, notes, star, due date, done; no groups, manual order, reminders, recurrence or attachments). `Seq` comes from a one-row `Meta` counter taken inside the write transaction (`docs/design.md` section 5), never a SQL sequence.
 
-**Next, in order** (each item its own PR; ask before designing anything with real tradeoffs):
-1. .NET solution scaffold: `src/Core` (domain and sync rules, no I/O), `src/WebApi`, `tests/Core.Tests`, `tests/WebApi.Tests`, `global.json`, `.editorconfig`, format and warnings-as-errors, and a `dotnet` job in `ci.yml` (add its name to the `master` protection; the owner owns that setting).
-2. Local dev database: `scripts/dev-db.zsh` (Podman SQL Server, generated password kept outside the repo) and a startup guard that refuses non-local databases.
-3. Schema and EF migrations per `docs/design.md` section 5 (sync-ready from day one: client UUIDs, per-field clocks, tombstones, `Seq`).
-4. Importer (`src/Importer`) reading the raw export at `~/.local/share/tasks/export/<timestamp>/` (outside the repo, read-only; verify the manifest hashes first), with synthetic fixtures only. Mapping: `docs/import.md` section 5.
-5. REST API, then the React PWA (online-first); the WASM and iOS spike (`docs/sync.md` section 8) and the offline layer after; app-layer Terraform (CI grants, sign-in app, web app, SQL) when deploy is near.
+**Next, in order** (ask before designing anything with real tradeoffs):
+1. Importer (`src/Importer`) reading the raw export at `~/.local/share/tasks/export/<timestamp>/` (outside the repo, read-only; verify the manifest hashes first), with synthetic fixtures only. It preserves the structure of the data (steps included). Mapping: `docs/import.md` section 5. Migration-day creation times are imported as they are.
+2. The Core domain rules (validation, apply, clocks) and the REST API, then the React PWA (online-first); the WASM and iOS spike (`docs/sync.md` section 8) and the offline layer after; app-layer Terraform (CI grants, sign-in app, web app, SQL) when deploy is near.
 
 **What the export showed** (general terms; the numbers stay local): `docs/import.md` section 7. Key points: notes plain text, date-only due dates, subtasks almost unused, no recurrence, categories or attachments, one very large mostly-completed list (the UI must stay instant on lists of several thousand items), and migrated tasks carry the migration day as creation time (originals lost, completion times kept).
 
-**Open decisions** (`docs/design.md` section 15): build subtasks or not; how to import linked resources and flag migration-day creation times; edit-vs-delete conflict rule (proposed: edit wins); App Service tier and Azure SQL tier; backup destination; the CLI alias.
+**Open decisions** (`docs/design.md` section 15): how to import linked resources; edit-vs-delete conflict rule (proposed: edit wins); App Service tier and Azure SQL tier; backup destination; the CLI alias.
 
 **State on the owner's machine** (not in the repo; never commit or paste values): the raw export under `~/.local/share/tasks/export/`; `~/.config/tasks/export.env`; gitignored `infra/identity/terraform.tfvars` and `backend.hcl`. The identity layer is applied: the state storage account and containers, the `theseus-export` app registration, and four CI identities (plan, infra, deploy, migrate) that have **no resource-specific rights yet**. Remote state is in use. Installed: .NET SDK 10, Podman, Node 26, Terraform, `az`, `jq`.
 
@@ -40,17 +37,20 @@ Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`
 - `scripts/export-todo.zsh`: the one-time Microsoft To Do export (`docs/import.md`). Deliberately no tests. Output goes outside the repo and is the owner's personal data. Needs `jq` (Arch: `sudo pacman -S jq`).
 - `scripts/test.zsh` runs `tests/*.test.zsh`.
 - `infra/`: Terraform in two layers (`infra/identity/` applied by the owner from a laptop; the app layer later, applied by CI after approval). Read `docs/identities.md` and `infra/README.md` before touching it or any Azure role. Names carry the codename prefix (`theseus-<purpose>`).
-- `.github/workflows/ci.yml`: the `shell` job (script syntax, `check-no-data.zsh -a`, shell tests) and the `terraform` job (`fmt -check`, `validate`) on every PR and push to `master`.
+- `scripts/dev-db.zsh`: the local SQL Server container (`up`, `down`, `reset`, `status`; `-n`, `-h`). Password and connection string in `~/.config/tasks/dev-db.env`.
+- `src/Core` (pure domain code; `Safety/DatabaseGuard` refuses non-local databases), `src/WebApi` (ASP.NET Core, EF Core entities, `TasksDbContext`, migrations in `Data/Migrations`), `tests/Core.Tests`, `tests/WebApi.Tests` (integration tests on a fresh database per class).
+- `.github/workflows/ci.yml`: the `shell` job (script syntax, `check-no-data.zsh -a`, shell tests), the `terraform` job (`fmt -check`, `validate`) and the `dotnet` job (format check, build with warnings as errors, tests against a SQL Server container) on every PR and push to `master`.
 
 ## Environments
 - Dev: WSL2 on Arch Linux, zsh.
-- Local DB (next): a throwaway SQL Server container run by Podman, managed by `scripts/dev-db.zsh`. Production: Azure App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release.
+- Local DB: a throwaway SQL Server container run by Podman, managed by `scripts/dev-db.zsh`. Production: Azure App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release.
 
 ## Commands
 Verified on WSL2 Arch:
 - `scripts/setup-hooks.zsh` (once per clone; `-n` dry run) enables the data guard hook.
 - `scripts/test.zsh` runs the shell tests. `scripts/check-no-data.zsh -a` scans the whole repo.
 - Terraform (no cloud access needed): `terraform fmt -check -recursive infra`, then `terraform -chdir=infra/identity init -backend=false` and `validate`. Never `apply`, `destroy`, `import` or `state`; `plan` only when the owner asks (it uses their Azure login). Details: `infra/README.md`.
+- .NET: `scripts/dev-db.zsh up`, then `set -a; source ~/.config/tasks/dev-db.env; set +a` (tests and the API read `TASKS_DB_CONNECTION`). `dotnet build -warnaserror`, `dotnet test`, `dotnet format --verify-no-changes`. New migration: `dotnet ef migrations add <Name> --project src/WebApi --output-dir Data/Migrations` (tool pinned in `dotnet-tools.json`). Every write to a synced table goes through `TasksDbContext.SaveChangesAsync`; no raw SQL or `ExecuteUpdate` on them.
 - `zsh -n <file>` checks script syntax. Before pushing, run `scripts/test.zsh` and `scripts/check-no-data.zsh -a` (CI runs the same).
 
 ## Conventions

@@ -180,6 +180,53 @@ namespace Tasks.WebApi.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tasks.WebApi.Data.TaskStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Clocks")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("{}");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Seq")
+                        .IsUnique();
+
+                    b.HasIndex("TaskId");
+
+                    b.ToTable("Step", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TaskStep_ClocksJson", "ISJSON([Clocks]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("Tasks.WebApi.Data.TaskItem", b =>
                 {
                     b.HasOne("Tasks.WebApi.Data.TaskList", "List")
@@ -189,6 +236,17 @@ namespace Tasks.WebApi.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("List");
+                });
+
+            modelBuilder.Entity("Tasks.WebApi.Data.TaskStep", b =>
+                {
+                    b.HasOne("Tasks.WebApi.Data.TaskItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 #pragma warning restore 612, 618
         }
