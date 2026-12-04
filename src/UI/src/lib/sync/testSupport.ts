@@ -124,7 +124,7 @@ export const testCore: Core = {
 
 // ----- a server that applies operations with the same Core and fails on command
 
-export type Fault = 'drop-request' | 'drop-response' | 'http-500' | 'http-400';
+export type Fault = 'drop-request' | 'drop-response' | 'http-500' | 'http-400' | 'http-401';
 
 export interface FakeServer {
   transport: Transport;
@@ -208,6 +208,7 @@ export function createFakeServer(core: Core, nowMillis: () => number): FakeServe
         if (fault === 'drop-request') throw new TypeError('Failed to fetch');
         if (fault === 'http-500') throw new HttpFailure('Server error', 500);
         if (fault === 'http-400') throw new HttpFailure('Bad request', 400);
+        if (fault === 'http-401') throw new HttpFailure('The sign-in has expired.', 401);
         const response = structuredClone(process(request));
         if (gate) {
           const waiting = gate;

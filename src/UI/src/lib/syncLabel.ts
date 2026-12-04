@@ -18,6 +18,7 @@ export function describeSync(status: SyncStatus | null, mode: Mode, now: number)
   const waiting = status.pending > 0 ? ` (${plural(status.pending, 'change', 'changes')} waiting)` : '';
   const problem = status.problem;
   if (problem?.kind === 'update') return { text: 'Update the app to keep syncing', tone: 'warn' };
+  if (problem?.kind === 'auth') return { text: `Signed out: sign in to sync${waiting}`, tone: 'warn' };
   if (problem?.kind === 'storage') return { text: `Cannot save on this device${waiting}`, tone: 'warn' };
   if (problem?.kind === 'offline') return { text: `Offline${waiting}`, tone: 'warn' };
   if (problem) return { text: `Sync problem${waiting}`, tone: 'warn' };

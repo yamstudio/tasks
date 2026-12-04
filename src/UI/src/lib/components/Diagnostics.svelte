@@ -75,6 +75,10 @@
   </dl>
 
   <div class="actions">
+    {#if sync?.problem?.kind === 'auth'}
+      <!-- A full page load, so the host's sign-in can take over; pending changes are kept on this device. -->
+      <a class="signin" href="/.auth/login/aad?post_login_redirect_uri=/">Sign in again</a>
+    {/if}
     {#if engine}
       <button type="button" onclick={() => void engine.syncNow()}>Sync now</button>
     {/if}
@@ -144,7 +148,10 @@
     flex-wrap: wrap;
     margin-bottom: 1rem;
   }
-  .actions button {
+  .actions button,
+  .actions .signin {
+    color: inherit;
+    text-decoration: none;
     padding: 0.5rem 1rem;
     border-radius: 999px;
     background: var(--fill);

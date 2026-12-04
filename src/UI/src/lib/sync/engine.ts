@@ -31,6 +31,7 @@ export class HttpFailure extends Error {
 export type Problem =
   | { kind: 'offline'; message: string } // no answer: unknown outcome, everything is kept and retried
   | { kind: 'server'; message: string } // the server failed (5xx)
+  | { kind: 'auth'; message: string } // the sign-in expired (401, 403 or a redirect to the login page): sign in again; everything is kept
   | { kind: 'request'; message: string } // the server refused the request itself (4xx): a bug, not a bad network
   | { kind: 'update'; message: string } // the server is newer than this app: syncing stops until the app is updated
   | { kind: 'storage'; message: string }; // the browser refused to store something
@@ -348,7 +349,15 @@ export function createEngine(options: EngineOptions): Engine {
   function fail(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     const status = error instanceof HttpFailure ? error.status : 0;
-    problem = { kind: status >= 500 ? 'server' : status >= 400 ? 'request' : 'offline', message };
+    const kind =
+      status === 401 || status === 403
+        ? 'auth'
+        : status >= 500
+          ? 'server'
+          : status >= 400
+            ? 'request'
+            : 'offline';
+    problem = { kind, message };
     failures++;
     if (!halted && !cancelTimer) {
       cancelTimer = schedule(() => {
