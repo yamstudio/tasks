@@ -16,14 +16,10 @@ data "azurerm_user_assigned_identity" "signin" {
 
 # --- Web app ------------------------------------------------------------------------------------
 
-locals {
-  web_location = coalesce(var.web_location, data.azurerm_resource_group.web.location)
-}
-
 resource "azurerm_service_plan" "theseus" {
   name                = "theseus"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = local.web_location
+  location            = data.azurerm_resource_group.web.location
   os_type             = "Windows"
   sku_name            = var.app_service_sku
 }
@@ -31,7 +27,7 @@ resource "azurerm_service_plan" "theseus" {
 resource "azurerm_windows_web_app" "theseusweb" {
   name                = "theseusweb"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = local.web_location
+  location            = data.azurerm_resource_group.web.location
   service_plan_id     = azurerm_service_plan.theseus.id
 
   https_only                                     = true
