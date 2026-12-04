@@ -1,6 +1,6 @@
 # Offline editing and sync
 
-Status: draft v1, 2026-12-02. This is the one hard part of the app, so it is specified in detail and kept small. Read [`design.md`](design.md) first.
+Status: draft v1, 2026-12-02; implemented 2026-12-04 (section 13). This is the one hard part of the app, so it is specified in detail and kept small. Read [`design.md`](design.md) first.
 
 ## 1. What it must guarantee
 
@@ -131,3 +131,34 @@ The core is pure C#: `Apply(state, op)`, clock functions, validation, rebase. No
 ## 12. Inspiration
 
 The per-object revision idea (a write must name the version it is based on, so stale writes are detected) is how Wunderlist's public API handled concurrent updates; here per-field clocks play that role: they resolve every concurrent write without rejecting any.
+
+## 13. As built (2026-12-04)
+
+**Server.** `POST /api/sync` (`src/WebApi/Api/SyncEndpoint.cs`, tests in `SyncTests`): section 4, with a 500-operation cap per request, pages of 500 changed rows (`hasMore`), per-operation results (`Applied`, `Unchanged`, `Duplicate`, `Rejected` with reason), and `schemaVersion`. A refused operation is not stored in `AppliedOp`, so it can be corrected and sent again under the same id.
+
+**Client** (`src/UI/src/lib/sync`). `createEngine` holds the last state the server sent for each entity (persisted) and the outbox (persisted); what the person sees is the first with the second replayed on top, recomputed for the entities a sync touched. This is the rebase of section 5, and it also makes a refused operation simply disappear from the screen. A local write runs the Core's `apply`, refuses what the Core refuses (nothing is stored), and otherwise queues the operation, persists it with the new clock in one IndexedDB transaction, and asks for a sync after 150 ms. The loop is single-flight, sends the oldest 500 operations, treats any failure as "outcome unknown" (everything kept, retry after 1, 2, 4 ... 60 s), and stops with a prompt to update if the server's `schemaVersion` is newer than the app's. `Core` is an interface: the app passes the WebAssembly module (`wasmCore.ts`), tests pass a small stand-in and, when the core has been published locally, the real module too. No conflict rule lives in the engine.
+
+**Triggers** (`triggers.ts`): app open, `online`, window focus, the page becoming visible, and every 60 s while visible; each calls `syncNow`, which cancels a pending retry timer. iOS has no background sync.
+
+**Reading and writing from the UI.** `engineApi.ts` implements the store's `Api` over the engine, so the store, the components and their tests did not change. `apiContract.test.ts` runs one set of expectations against the in-memory fake and against the engine API (with both cores), so the two cannot drift. When a sync brings data the person did not make here, the store refreshes what is on screen without resetting the selection.
+
+**One window.** Only one window may run the engine (a Web Lock, `tabLock.ts`): two would share one IndexedDB and one device id with separate clocks. A second window runs online-only, against the REST API, and says so.
+
+**Fallback.** If the core, IndexedDB or the lock is unavailable, the app runs online-only through the REST client; the sync indicator says "Online only" and the diagnostics page says why.
+
+**Shell.** The service worker (`vite-plugin-pwa`, Workbox `generateSW`, prompt-to-update) precaches the build and `public/core/` (the WebAssembly core, copied by `npm run wasm`); it never handles `/api`. The sync indicator (sidebar) and the diagnostics page (`#/diagnostics`) show pending changes, last sync, problems, refused changes (send again or dismiss), the core's start-up time and a self-test, install state, storage persistence and the service worker.
+
+**Tests.** `SyncTests` (server); `engine.test.ts` (the section 6 scenarios, plus a seeded convergence fuzz with three devices, skewed clocks and dropped requests and responses; run with the stand-in core and the real one); `idbStorage.test.ts` (atomic batches, on `fake-indexeddb`); `apiContract.test.ts`; `engineApi.scale.test.ts` (6000 tasks); and `e2e/offline.spec.ts` in a real browser: edits with no network, reload offline from the service worker, sync on return, two devices through the real API, a second window, the diagnostics page, and the online-only fallback.
+
+**Constraints found.** Service workers and `crypto.randomUUID` need a secure context, so the offline layer needs HTTPS (or `localhost`); over plain http the app still works but without a service worker. Files in `public/core/` are integrity-checked by the module: they must never be reformatted (they are in `.prettierignore` and the lint ignores). The core is copied there by `npm run wasm` (publish with a new enough SDK, section 8) and is gitignored, so CI builds the app without it and the offline e2e tests run locally only for now.
+
+### The iOS check (still open)
+
+Aim: confirm on a real iPhone, in the installed app, what section 8 lists. Use a scratch database with invented data, never the dev database, and never expose the dev database to the internet (the API has no sign-in yet).
+
+1. `npm run wasm` in `src/UI`, then `scripts/dev-api.zsh -d tasks_ios -r -p 5291` and, in `src/UI`, `TASKS_UI_PORT=5276 TASKS_API_URL=http://localhost:5291 npm run build && npx vite preview --host` (the preview proxies `/api`).
+2. Put an HTTPS URL in front of the preview (a tunnel or `tailscale serve`; the owner's choice, because it makes the scratch app reachable from outside).
+3. On the phone: open the URL in Safari, Share, Add to Home Screen, open the installed app.
+4. Open the diagnostics page: the core should start (note the time and download behaviour), the self-test should pass, "Installed app" should read yes, storage should be kept. Create a list and tasks.
+5. Airplane mode: add and complete tasks, force-quit the app, reopen it still in airplane mode (the shell and the data must load), confirm the pending count, turn the network on and confirm it syncs.
+6. If the core fails to load or the self-test fails on iOS, the fallback is the TypeScript port with the shared vectors (section 8).

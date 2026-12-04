@@ -114,3 +114,14 @@ test('without the WebAssembly core the app still works online and says it is not
     })
     .toBe(1);
 });
+
+test('a second window of the same app does not start a second offline engine', async ({ page, context }) => {
+  await expect(syncBadge(page)).not.toHaveAccessibleName(/Online only/); // the first window owns the offline layer
+
+  const second = await context.newPage();
+  await second.goto('/#/diagnostics');
+
+  await expect(syncBadge(second)).toHaveAccessibleName(/Online only/);
+  await expect(second.getByText(/open in another window/)).toBeVisible();
+  await expect(syncBadge(page)).not.toHaveAccessibleName(/Online only/); // and the first is unaffected
+});

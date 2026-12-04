@@ -6,6 +6,7 @@ import type { Core } from './sync/core';
 import { createEngine, type Engine } from './sync/engine';
 import { createHttpTransport } from './sync/httpTransport';
 import { openIdbStorage, requestPersistentStorage } from './sync/idbStorage';
+import { acquireEngineLock } from './sync/tabLock';
 import { attachSyncTriggers } from './sync/triggers';
 import { loadWasmCore } from './sync/wasmCore';
 import type { Mode } from './syncLabel';
@@ -31,6 +32,11 @@ const CORE_URL = `${import.meta.env.BASE_URL}core/TasksCore.mjs`;
  */
 export async function createRuntime(): Promise<Runtime> {
   try {
+    if (!(await acquireEngineLock())) {
+      throw new Error(
+        'Tasks is open in another window, which keeps the changes offline. Close that one to edit offline here.',
+      );
+    }
     const [{ core, bootMillis }, storage] = await Promise.all([loadWasmCore(CORE_URL), openIdbStorage()]);
     const engine = createEngine({
       core,
