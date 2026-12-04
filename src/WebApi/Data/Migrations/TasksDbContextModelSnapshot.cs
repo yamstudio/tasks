@@ -40,20 +40,24 @@ namespace Tasks.WebApi.Data.Migrations
 
             modelBuilder.Entity("Tasks.WebApi.Data.ImportMap", b =>
                 {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Kind")
+                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("SourceId")
+                        .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
-                    b.Property<Guid>("EntityId")
-                        .HasColumnType("uniqueidentifier");
+                    b.HasKey("EntityId");
 
-                    b.HasKey("Kind", "SourceId");
-
-                    b.HasIndex("EntityId");
+                    b.HasIndex("Kind", "SourceId")
+                        .IsUnique();
 
                     b.ToTable("ImportMap", (string)null);
                 });

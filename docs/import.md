@@ -54,28 +54,35 @@ A one-time tool, so deliberately **no automated tests**. Needs `curl`, `jq`, `sh
 | list `displayName` | `TaskList.Name` | `wellknownListName` kept in import metadata only. |
 | task `title` | `TaskItem.Title` | |
 | `body` (`content`) | `Notes` | The export has plain text only. |
-| `dueDateTime` | `DueDate` (date only) | The export's due dates carry no time of day. |
+| `dueDateTime` | `DueDate` (date only) | The export stores a due date as local midnight expressed as a UTC instant, so the **UTC date part** is the intended day. No time-zone conversion (it would shift the date). A time in the second half of the UTC day is reported as a warning. |
 | `importance == high` | `Starred` | |
 | `status == completed` | `CompletedAt = completedDateTime` | |
 | `createdDateTime` | `CreatedAt` | Written explicitly, not insertion time. For tasks migrated from Wunderlist this is the migration day (originals are lost); import as is, no flag (decided 2026-12-04). |
 | `lastModifiedDateTime` | `UpdatedAt` | |
 | `checklistItems` | `Step` | Almost unused, but the import preserves structure, so the importer waits until `Step` is built. `checkedDateTime` to `CompletedAt`. |
-| `linkedResources` | appended to `Notes` | **Proposed**: a few tasks have links. |
+| `linkedResources` | not imported | Decided 2026-12-04. They are links back to source emails on tasks that Microsoft created from flagged emails. The raw export keeps them. |
+| Microsoft's system list for flagged emails (`wellknownListName == flaggedEmails`) | skipped, with all its tasks | Decided 2026-12-04. Skipped by the converter; the importer refuses a file that still contains it. |
 | `reminderDateTime`, `isReminderOn`, `recurrence`, `categories`, attachments | not modeled | Reminders exist in the data; the rest are unused. All are preserved in the raw export. |
 | Graph ids | `ImportMap` | Idempotent re-import and an incremental final import. |
 
-## 6. The importer: `src/Importer`
+## 6. Converter and importer
 
-- Reads an export directory, verifies the manifest hashes first, and refuses to run if they do not match.
-- Writes via the same core rules as the API, but with explicit `CreatedAt`, `UpdatedAt` and `CompletedAt`.
-- Idempotent through `ImportMap`: running it twice changes nothing; running it on a newer export adds and updates only what changed (by `lastModifiedDateTime`).
-- `-n` dry run that reports counts of what would be created, updated and skipped.
-- Writes only to a local database unless the owner explicitly allows another target; the production run is a deliberate, owner-initiated step.
-- Verification after a run: counts match the manifest, every Graph task id is in `ImportMap`, and a field-by-field comparison against the raw JSON passes for all rows. A random sample is shown to the owner locally for eyeballing.
-- Tests use synthetic exports shaped like the Graph payloads (invented titles, invented ids). Nothing real is ever a fixture.
+Two steps, so the application code never touches the raw export.
+
+**`scripts/convert-export.zsh`** (one-time tool, deliberately no tests): verifies the manifest hashes (refuses on a mismatch), then writes one flat JSON file (lists, tasks, steps) to `~/.local/share/tasks/converted/<export timestamp>.json`, outside the repository, mode 600, never overwriting. Graph field names are kept; it drops the flagged-emails list, linked resources, reminders, categories and attachments. `-n` reports counts only.
+
+**`src/Importer`** (`dotnet run --project src/Importer -- <converted.json> [-n] [--allow-remote]`):
+
+- Writes through `TasksDbContext`, so every row gets its `Seq` and the database constraints apply, with explicit `CreatedAt`, `UpdatedAt` and `CompletedAt`. Instants are stored with millisecond precision; the raw export keeps the full precision.
+- Validates every row first and writes everything in **one transaction**: a bad row stops the run before anything is written.
+- Idempotent through `ImportMap`: an already imported item is skipped, or updated only when the source's modification time is newer than the stored row (so an edit made in the app after the export is kept). Lists have no modification time and are only created. Steps are imported with their task.
+- `-n` dry run: reports what would be created, updated and skipped, writes nothing.
+- Refuses a non-local database (`DatabaseGuard`) unless the owner passes `--allow-remote`; the production run is a deliberate, owner-initiated step. It also refuses a database with pending migrations.
+- After writing it re-reads the database and compares every imported row with what the file maps to. It prints counts and positions only, never task content.
+- Tests (`tests/WebApi.Tests/Import`) use invented data and a real SQL Server: mapping rules, idempotency, update rules, all-or-nothing, ids that differ only by case, and the verification itself.
 
 ## 7. What the first export showed (2026-12-03, general terms only)
 
-Notes are plain text and used on a small share of tasks. Due dates carry no time of day. Subtasks are almost unused. Recurrence, categories and attachments are unused. Reminders are used but not modeled. A few tasks have linked resources. There is one very large list (mostly completed items) and a handful of small ones; the whole dataset is small for a database. Microsoft's import from Wunderlist stamped the migration day as the creation time of the migrated tasks, so their original creation times are gone, while completion times survive. The exact numbers stay on the owner's machine.
+Notes are plain text and used on a small share of tasks. Due dates are whole days (stored as a fixed time of day in UTC). Subtasks are almost unused. Recurrence, categories and attachments are unused. Reminders are used but not modeled. A few tasks have linked resources. There is one very large list (mostly completed items) and a handful of small ones; the whole dataset is small for a database. Microsoft's import from Wunderlist stamped the migration day as the creation time of the migrated tasks, so their original creation times are gone, while completion times survive. The exact numbers stay on the owner's machine.
 
-Still to settle (see `design.md` section 15): how to import linked resources. Subtasks (`Step`) will be built before the importer, and migration-day creation times are imported as they are. A final export and incremental import happen right before cutover.
+Settled (see `design.md` section 15): linked resources are dropped, subtasks (`Step`) exist, and migration-day creation times are imported as they are. A final export and incremental import happen right before cutover.

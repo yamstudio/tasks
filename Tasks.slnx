@@ -3,6 +3,9 @@
   <Folder Name="/src/Core/">
     <Project Path="src/Core/Tasks.Core.csproj" />
   </Folder>
+  <Folder Name="/src/Importer/">
+    <Project Path="src/Importer/Tasks.Importer.csproj" />
+  </Folder>
   <Folder Name="/src/WebApi/">
     <Project Path="src/WebApi/Tasks.WebApi.csproj" />
   </Folder>
