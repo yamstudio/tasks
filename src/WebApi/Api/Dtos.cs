@@ -95,3 +95,25 @@ public sealed class PatchStepRequest : PatchRequest
 
     public DateTimeOffset? CompletedAt { get => null; set => Set(Field.CompletedAt, Values.Instant(value)); }
 }
+
+/// <summary>
+/// A sync request (docs/sync.md section 4). <c>Ops</c> are operations in the JSON of the Core's wire format
+/// (<c>SyncJson</c>), oldest first; <c>Cursor</c> is the highest <c>Seq</c> this device has stored.
+/// </summary>
+public sealed record SyncRequest(Guid DeviceId, long Cursor, List<System.Text.Json.JsonElement> Ops);
+
+/// <summary>
+/// The outcome of one operation, in request order. <c>Status</c> is Applied, Unchanged (valid, nothing to change),
+/// Duplicate (already applied earlier) or Rejected (see <c>Reason</c> and <c>Detail</c>; the operation was not stored).
+/// </summary>
+public sealed record SyncOpResult(Guid OpId, string Status, string Reason, string Detail);
+
+/// <summary>One row as of <c>Seq</c>, in the Core's wire format for an entity state (tombstones included).</summary>
+public sealed record SyncChange(long Seq, System.Text.Json.JsonElement State);
+
+/// <summary>
+/// The answer to a sync request: a result per operation, the rows changed after the request's cursor (at most one
+/// page; <c>HasMore</c> says to ask again with the new <c>Cursor</c>), and the server's schema version, which a client
+/// older than the server must treat as "update the app".
+/// </summary>
+public sealed record SyncResponse(int SchemaVersion, List<SyncOpResult> Results, List<SyncChange> Changes, long Cursor, bool HasMore);

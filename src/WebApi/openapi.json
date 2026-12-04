@@ -22,6 +22,35 @@
         }
       }
     },
+    "/api/sync": {
+      "post": {
+        "tags": [
+          "Sync"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lists": {
       "get": {
         "tags": [
@@ -586,6 +615,7 @@
           }
         }
       },
+      "JsonElement": {},
       "ListDto": {
         "required": [
           "id",
@@ -724,6 +754,118 @@
           }
         }
       },
+      "SyncChange": {
+        "required": [
+          "seq",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "seq": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "SyncOpResult": {
+        "required": [
+          "opId",
+          "status",
+          "reason",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "opId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "SyncRequest": {
+        "required": [
+          "deviceId",
+          "cursor",
+          "ops"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "ops": {
+            "type": "array"
+          }
+        }
+      },
+      "SyncResponse": {
+        "required": [
+          "schemaVersion",
+          "results",
+          "changes",
+          "cursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncOpResult"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncChange"
+            }
+          },
+          "cursor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
       "TaskDto": {
         "required": [
           "id",
@@ -805,6 +947,9 @@
   "tags": [
     {
       "name": "Tasks.WebApi"
+    },
+    {
+      "name": "Sync"
     },
     {
       "name": "Lists"
