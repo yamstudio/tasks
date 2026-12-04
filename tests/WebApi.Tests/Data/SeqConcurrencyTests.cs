@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.WebApi.Tests.Data;
+namespace YamStudio.Theseus.WebApi.Tests.Data;
 
 /// <summary>
 /// The cursor guarantee (docs/sync.md): a client that has read up to Seq N must never later receive a row

@@ -1,4 +1,4 @@
-namespace Tasks.Importer;
+namespace YamStudio.Theseus.Importer;
 
 internal static class Entry
 {

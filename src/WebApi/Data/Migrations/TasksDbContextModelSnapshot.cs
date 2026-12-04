@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.WebApi.Data;
 
 #nullable disable
 
-namespace Tasks.WebApi.Data.Migrations
+namespace YamStudio.Theseus.WebApi.Data.Migrations
 {
     [DbContext(typeof(TasksDbContext))]
     partial class TasksDbContextModelSnapshot : ModelSnapshot
@@ -22,7 +22,7 @@ namespace Tasks.WebApi.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Tasks.WebApi.Data.AppliedOp", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.AppliedOp", b =>
                 {
                     b.Property<Guid>("OpId")
                         .HasColumnType("uniqueidentifier");
@@ -38,7 +38,7 @@ namespace Tasks.WebApi.Data.Migrations
                     b.ToTable("AppliedOp", (string)null);
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.ImportMap", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.ImportMap", b =>
                 {
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uniqueidentifier");
@@ -62,7 +62,7 @@ namespace Tasks.WebApi.Data.Migrations
                     b.ToTable("ImportMap", (string)null);
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.Meta", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.Meta", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("int");
@@ -97,7 +97,7 @@ namespace Tasks.WebApi.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.TaskItem", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -153,7 +153,7 @@ namespace Tasks.WebApi.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.TaskList", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskList", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -192,7 +192,7 @@ namespace Tasks.WebApi.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.TaskStep", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskStep", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -239,9 +239,9 @@ namespace Tasks.WebApi.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.TaskItem", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskItem", b =>
                 {
-                    b.HasOne("Tasks.WebApi.Data.TaskList", "List")
+                    b.HasOne("YamStudio.Theseus.WebApi.Data.TaskList", "List")
                         .WithMany()
                         .HasForeignKey("ListId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -250,9 +250,9 @@ namespace Tasks.WebApi.Data.Migrations
                     b.Navigation("List");
                 });
 
-            modelBuilder.Entity("Tasks.WebApi.Data.TaskStep", b =>
+            modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskStep", b =>
                 {
-                    b.HasOne("Tasks.WebApi.Data.TaskItem", "Item")
+                    b.HasOne("YamStudio.Theseus.WebApi.Data.TaskItem", "Item")
                         .WithMany()
                         .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Restrict)

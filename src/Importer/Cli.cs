@@ -6,10 +6,10 @@ using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Safety;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Safety;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.Importer;
+namespace YamStudio.Theseus.Importer;
 
 public static class Cli
 {

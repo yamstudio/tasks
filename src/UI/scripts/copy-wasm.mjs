@@ -10,7 +10,7 @@ const from =
   process.env.TASKS_WASM_DIR ?? path.join(here, '../../Wasm/bin/Release/net11.0-netwasm/publish/browser');
 const to = path.join(here, '../public/core');
 
-if (!fs.existsSync(path.join(from, 'TasksCore.mjs'))) {
+if (!fs.existsSync(path.join(from, 'TheseusCore.mjs'))) {
   console.error(`No published core in ${from}. Run scripts/publish-wasm.zsh first.`);
   process.exit(1);
 }

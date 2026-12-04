@@ -1,10 +1,10 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Safety;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Safety;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.WebApi.Tests.Data;
+namespace YamStudio.Theseus.WebApi.Tests.Data;
 
 /// <summary>
 /// A fresh, empty database on the local SQL Server (scripts/dev-db.zsh, or a service container in CI),

@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.Core.Safety;
-using Tasks.WebApi.Api;
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.Core.Safety;
+using YamStudio.Theseus.WebApi.Api;
+using YamStudio.Theseus.WebApi.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 

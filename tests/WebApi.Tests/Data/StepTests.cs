@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.WebApi.Tests.Data;
+namespace YamStudio.Theseus.WebApi.Tests.Data;
 
 public sealed class StepTests : IClassFixture<TestDatabase>
 {

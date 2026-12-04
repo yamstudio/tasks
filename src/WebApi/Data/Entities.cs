@@ -1,4 +1,4 @@
-namespace Tasks.WebApi.Data;
+namespace YamStudio.Theseus.WebApi.Data;
 
 /// <summary>Bookkeeping shared by every synced table (docs/design.md section 5).</summary>
 public abstract class SyncEntity

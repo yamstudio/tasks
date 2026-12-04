@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 /// <summary>
 /// The converged state of one entity: its field values, a clock per field (absent means never written), and a

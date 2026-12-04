@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "Tasks.WebApi | v1",
+    "title": "YamStudio.Theseus.WebApi | v1",
     "version": "1.0.0"
   },
   "servers": [
@@ -13,7 +13,7 @@
     "/health": {
       "get": {
         "tags": [
-          "Tasks.WebApi"
+          "YamStudio.Theseus.WebApi"
         ],
         "responses": {
           "200": {
@@ -958,7 +958,7 @@
       "name": "Tasks"
     },
     {
-      "name": "Tasks.WebApi"
+      "name": "YamStudio.Theseus.WebApi"
     }
   ]
 }

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 public enum EntityKind
 {

@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
-using Tasks.WebApi.Data;
+using YamStudio.Theseus.WebApi.Data;
 
-namespace Tasks.Importer;
+namespace YamStudio.Theseus.Importer;
 
 public sealed record ImportSummary(int Created, int Updated, int Skipped, IReadOnlyList<string> Warnings);
 

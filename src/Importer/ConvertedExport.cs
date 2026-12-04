@@ -1,4 +1,4 @@
-namespace Tasks.Importer;
+namespace YamStudio.Theseus.Importer;
 
 /// <summary>The flat file written by scripts/convert-export.zsh. Graph field names are kept.</summary>
 public sealed record ConvertedExport(

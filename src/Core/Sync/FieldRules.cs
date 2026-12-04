@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 /// <summary>
 /// Which fields each entity has, which are required on create, their defaults, and the validation and

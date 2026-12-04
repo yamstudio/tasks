@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Tasks.WebApi.Data.Migrations
+namespace YamStudio.Theseus.WebApi.Data.Migrations
 {
     /// <inheritdoc />
     public partial class AddStep : Migration

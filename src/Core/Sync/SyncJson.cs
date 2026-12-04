@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace Tasks.Core.Sync;
+namespace YamStudio.Theseus.Core.Sync;
 
 /// <summary>
 /// The JSON wire format for operations, entity state and apply results: what crosses the WebAssembly boundary

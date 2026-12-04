@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\Core\Tasks.Core.csproj" />
+    <ProjectReference Include="..\Core\YamStudio.Theseus.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

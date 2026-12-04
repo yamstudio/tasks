@@ -1,6 +1,6 @@
-using Tasks.Core.Sync;
+using YamStudio.Theseus.Core.Sync;
 
-namespace Tasks.Core.Tests.Sync;
+namespace YamStudio.Theseus.Core.Tests.Sync;
 
 public sealed class HlcTests
 {
