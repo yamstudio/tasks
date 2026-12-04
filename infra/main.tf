@@ -16,18 +16,22 @@ data "azurerm_user_assigned_identity" "signin" {
 
 # --- Web app ------------------------------------------------------------------------------------
 
+locals {
+  web_location = coalesce(var.web_location, data.azurerm_resource_group.web.location)
+}
+
 resource "azurerm_service_plan" "theseus" {
   name                = "theseus"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
+  location            = local.web_location
   os_type             = "Windows"
-  sku_name            = "F1"
+  sku_name            = var.app_service_sku
 }
 
 resource "azurerm_windows_web_app" "theseusweb" {
   name                = "theseusweb"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
+  location            = local.web_location
   service_plan_id     = azurerm_service_plan.theseus.id
 
   https_only                                     = true
@@ -90,7 +94,7 @@ resource "azurerm_windows_web_app" "theseusweb" {
   }
 
   site_config {
-    always_on               = false # not available on the free tier
+    always_on               = var.app_service_sku != "F1" # not available on the free tier
     ftps_state              = "FtpsOnly"
     http2_enabled           = true
     minimum_tls_version     = "1.3"

@@ -6,3 +6,7 @@ sql_admin_login     = "<owner's Entra login>"
 sql_admin_object_id = "00000000-0000-0000-0000-000000000000"
 # Output signin_client_id of infra/identity.
 aad_client_id = "00000000-0000-0000-0000-000000000000"
+# Optional. F1 (the default) needs free-tier quota in the region; if the apply fails with "additional quota", set another
+# region here (the SQL server stays where the resource group is) or a paid SKU such as "B1".
+# web_location    = "northcentralus"
+# app_service_sku = "F1"
