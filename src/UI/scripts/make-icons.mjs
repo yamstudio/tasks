@@ -39,14 +39,14 @@ const svg = ({
   </g>
 </svg>`;
 
-fs.writeFileSync(path.join(out, 'icon.svg'), svg({ rounded: true }) + '\n');
+fs.writeFileSync(path.join(out, 'favicon.svg'), svg({ rounded: true }) + '\n');
 
 const targets = [
   ['apple-touch-icon.png', 180, { rounded: false }],
-  ['icon-192.png', 192, { rounded: true }],
-  ['icon-512.png', 512, { rounded: true }],
+  ['logo192.png', 192, { rounded: true }],
+  ['logo512.png', 512, { rounded: true }],
   // Maskable icons are cropped to a circle or squircle by the platform: keep the mark inside the middle 80%.
-  ['icon-maskable-512.png', 512, { rounded: false, mark: 0.8 }],
+  ['logo-maskable512.png', 512, { rounded: false, mark: 0.8 }],
 ];
 
 const browser = await chromium.launch();
@@ -63,3 +63,35 @@ for (const [name, size, options] of targets) {
   await page.close();
 }
 await browser.close();
+
+// favicon.ico: PNG-compressed 16, 32 and 48 px images in an ICO container, rendered from the PNG tile above.
+const sizes = [16, 32, 48];
+const source = fs.readFileSync(path.join(out, 'logo512.png'));
+const shots = [];
+const b2 = await chromium.launch();
+for (const size of sizes) {
+  const page = await b2.newPage({ viewport: { width: size, height: size } });
+  await page.setContent(
+    `<style>html,body{margin:0;background:transparent}img{display:block;width:${size}px;height:${size}px}</style><img src="data:image/png;base64,${source.toString('base64')}">`,
+  );
+  shots.push(
+    await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } }),
+  );
+  await page.close();
+}
+await b2.close();
+const header = Buffer.alloc(6 + 16 * sizes.length);
+header.writeUInt16LE(1, 2); // type: icon
+header.writeUInt16LE(sizes.length, 4);
+let offset = header.length;
+sizes.forEach((size, i) => {
+  const at = 6 + 16 * i;
+  header.writeUInt8(size, at); // width
+  header.writeUInt8(size, at + 1); // height
+  header.writeUInt16LE(1, at + 4); // colour planes
+  header.writeUInt16LE(32, at + 6); // bits per pixel
+  header.writeUInt32LE(shots[i].length, at + 8);
+  header.writeUInt32LE(offset, at + 12);
+  offset += shots[i].length;
+});
+fs.writeFileSync(path.join(out, 'favicon.ico'), Buffer.concat([header, ...shots]));
