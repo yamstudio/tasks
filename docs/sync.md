@@ -56,7 +56,7 @@ Input: `{ deviceId, cursor, ops[] }`.
 1. For each op, in order, inside one database transaction per request:
    - If `opId` is in `AppliedOp`, record "already applied" and continue.
    - Validate with the core library. If invalid, record a rejection with a reason and continue (one bad op must not block the rest).
-   - Apply under the conflict rules, assigning `Seq` from the sequence to every row it touches. Insert `AppliedOp`.
+   - Apply under the conflict rules, stamping `Seq` from the `Meta` counter on every row it touches (the transaction starts by taking the counter lock; see `design.md` section 5). Insert `AppliedOp`.
 2. Read all rows with `Seq` greater than `cursor` (including tombstones).
 3. Return per-op results, the changed rows, and the new cursor.
 

@@ -1,0 +1,148 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Tasks.WebApi.Data;
+
+/// <summary>
+/// The database. Every write that touches a <see cref="SyncEntity"/> gets a fresh <c>Seq</c> from the
+/// one-row <see cref="Meta"/> counter, taken inside the same transaction as the rows. The counter row's
+/// lock is held until commit, so writers are serialized and <c>Seq</c> order equals commit order: a
+/// client that has seen Seq N has seen every row with a lower Seq (docs/sync.md). All writes go through
+/// <see cref="SaveChangesAsync(CancellationToken)"/>; raw SQL or ExecuteUpdate would bypass the stamping.
+/// </summary>
+public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : DbContext(options)
+{
+    public DbSet<TaskList> Lists => Set<TaskList>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<Meta> Meta => Set<Meta>();
+
+    public DbSet<AppliedOp> AppliedOps => Set<AppliedOp>();
+
+    public DbSet<ImportMap> ImportMaps => Set<ImportMap>();
+
+    /// <summary>
+    /// Starts a transaction and takes the counter lock as its first statement. Use it for any unit of
+    /// work that reads before it writes (the sync endpoint), so it never holds row locks while waiting
+    /// for the counter, which would allow deadlocks.
+    /// </summary>
+    public async Task<IDbContextTransaction> BeginSerializedWriteAsync(CancellationToken cancellationToken = default)
+    {
+        var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await Database.ExecuteSqlRawAsync("UPDATE Meta SET Seq = Seq WHERE Id = 1", cancellationToken);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var changed = ChangeTracker.Entries<SyncEntity>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .ToList();
+        if (changed.Count == 0)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        // Join the caller's transaction, or open one so the counter and the rows commit together.
+        await using var own = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        // ToListAsync, not SingleAsync: EF would wrap the UPDATE in a subquery to compose Single.
+        var last = (await Database.SqlQuery<long>(
+                $"UPDATE Meta SET Seq = Seq + {changed.Count} OUTPUT inserted.Seq AS [Value] WHERE Id = 1")
+            .ToListAsync(cancellationToken)).Single();
+        var next = last - changed.Count;
+        foreach (var entry in changed)
+        {
+            entry.Entity.Seq = ++next;
+        }
+
+        var rows = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (own is not null)
+        {
+            await own.CommitAsync(cancellationToken);
+        }
+
+        return rows;
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        throw new NotSupportedException("Use SaveChangesAsync: Seq stamping is async.");
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>()
+            .HaveColumnType("datetime2(3)")
+            .HaveConversion<UtcDateTimeConverter>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        ConfigureSynced<TaskList>(modelBuilder);
+        ConfigureSynced<TaskItem>(modelBuilder);
+
+        modelBuilder.Entity<TaskList>(e =>
+        {
+            e.ToTable("TaskList");
+            e.Property(x => x.Name).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<TaskItem>(e =>
+        {
+            e.ToTable("TaskItem");
+            e.Property(x => x.Title).HasMaxLength(500);
+            e.Property(x => x.Notes); // nvarchar(max)
+            e.Property(x => x.DueDate).HasColumnType("date");
+            e.HasOne(x => x.List).WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ListId, x.CompletedAt });
+        });
+
+        modelBuilder.Entity<Meta>(e =>
+        {
+            e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 1 });
+        });
+
+        modelBuilder.Entity<AppliedOp>(e =>
+        {
+            e.ToTable("AppliedOp");
+            e.HasKey(x => x.OpId);
+            e.Property(x => x.OpId).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<ImportMap>(e =>
+        {
+            e.ToTable("ImportMap");
+            e.HasKey(x => new { x.Kind, x.SourceId });
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.SourceId).HasMaxLength(200);
+            e.HasIndex(x => x.EntityId);
+        });
+    }
+
+    private static void ConfigureSynced<T>(ModelBuilder modelBuilder)
+        where T : SyncEntity
+    {
+        modelBuilder.Entity<T>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Clocks).IsRequired().HasDefaultValue("{}");
+            e.HasIndex(x => x.Seq).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint($"CK_{typeof(T).Name}_ClocksJson", "ISJSON([Clocks]) = 1"));
+        });
+    }
+}

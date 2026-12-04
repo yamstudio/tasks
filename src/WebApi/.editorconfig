@@ -1,0 +1,3 @@
+# EF migrations are generated: skip analyzers and style rules for them.
+[Data/Migrations/*.cs]
+generated_code = true

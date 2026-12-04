@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/Tasks.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/WebApi/">
+    <Project Path="src/WebApi/Tasks.WebApi.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Core.Tests/">
+    <Project Path="tests/Core.Tests/Tasks.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/WebApi.Tests/">
+    <Project Path="tests/WebApi.Tests/Tasks.WebApi.Tests.csproj" />
+  </Folder>
+</Solution>
