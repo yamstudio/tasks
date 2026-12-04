@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import {
   addTask,
   createFolder,
@@ -165,4 +167,40 @@ test('@phone lists open in a drawer and the details cover the screen', async ({ 
   await details.getByRole('button', { name: 'Close details' }).click();
   await expect(details).toBeHidden();
   await expect(taskButton(page, 'Pack the charger')).toBeVisible();
+});
+
+/** Plays one finger: down at the first point, then along the rest, then up. Dispatched as touch events on the window. */
+async function swipe(page: Page, ...points: [number, number][]) {
+  await page.evaluate((path) => {
+    const touchAt = ([x, y]: [number, number]) =>
+      new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y });
+    const send = (type: string, at: [number, number] | null) =>
+      window.dispatchEvent(
+        new TouchEvent(type, {
+          touches: at ? [touchAt(at)] : [],
+          changedTouches: at ? [touchAt(at)] : [],
+          bubbles: true,
+        }),
+      );
+    send('touchstart', path[0]!);
+    for (const point of path.slice(1)) send('touchmove', point);
+    send('touchend', null);
+  }, points);
+}
+
+test('@phone a swipe right from the left edge opens the lists drawer, and other touches do not', async ({
+  page,
+}) => {
+  await createList(page, unique('Trip'));
+  const menu = page.getByRole('button', { name: 'Lists', exact: true });
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+  await swipe(page, [200, 300], [260, 300], [340, 300]); // starts away from the edge
+  await swipe(page, [10, 300], [14, 360], [20, 440], [90, 520]); // a vertical scroll at the edge
+  await swipe(page, [10, 300], [30, 300]); // not far enough
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+  await swipe(page, [10, 300], [50, 304], [120, 308]);
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('navigation', { name: 'Lists' })).toBeVisible();
 });
