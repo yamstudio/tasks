@@ -20,7 +20,7 @@ Design, guardrails, CI, the identity layer, the one-time export, the .NET scaffo
 
 **What the export showed** (general terms; the numbers stay local): `docs/import.md` section 7. Key points: notes plain text, date-only due dates, subtasks almost unused, no recurrence, categories or attachments, one very large mostly-completed list (the UI must stay instant on lists of several thousand items), and migrated tasks carry the migration day as creation time (originals lost, completion times kept).
 
-**Open decisions** (`docs/design.md` section 15): edit-vs-delete conflict rule (proposed: edit wins); App Service tier and Azure SQL tier; backup destination; the CLI alias.
+**Open decisions** (`docs/design.md` section 15): App Service tier and Azure SQL tier; backup destination; the CLI alias.
 
 **State on the owner's machine** (not in the repo; never commit or paste values): the raw export under `~/.local/share/tasks/export/`; `~/.config/tasks/export.env`; gitignored `infra/identity/terraform.tfvars` and `backend.hcl`. The identity layer is applied: the state storage account and containers, the `theseus-export` app registration, and four CI identities (plan, infra, deploy, migrate) that have **no resource-specific rights yet**. Remote state is in use. Installed: .NET SDK 10, Podman, Node 26, Terraform, `az`, `jq`.
 

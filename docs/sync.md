@@ -28,7 +28,7 @@ kind: create | set | delete
 
 - `opId`: UUID, the idempotency key.
 - `clock`: a hybrid logical clock (below).
-- `baseSeq`: the cursor the device had when it made the change. It tells the server what the device had *seen*, which is how concurrent changes are recognized.
+- `baseSeq`: the cursor the device had when it made the change. **Reserved:** the conflict rules below are decided by clocks alone and do not use it; it may be dropped before the sync layer ships.
 - `create` carries the initial field values; `set` changes one field; `delete` tombstones the entity.
 
 ### Hybrid logical clocks
@@ -41,8 +41,8 @@ A clock value is `(wallMillis, counter, deviceId)`, compared in that order. A de
 |---|---|
 | Two `set`s on the same field | The one with the greater clock wins (per-field last writer wins). Fields are independent: editing the title on the phone and the due date on the desktop both survive. |
 | Same operation delivered twice | The second is acknowledged and ignored (`AppliedOp`). |
-| `set` or `create` concurrent with a `delete` of the same entity (the editing device had not seen the delete, i.e. `baseSeq` is lower than the delete's `Seq`) | **Edit wins**: the tombstone is cleared. **Proposed**; see design open question 4. Losing typed text is worse than a stray task. |
-| `set` or `create` of a child under a tombstoned parent, concurrently | The same rule: the parent is revived. |
+| `set` or `create` versus a `delete` of the same entity | **The greatest clock decides** (decided 2026-12-04, replacing "edit wins via `baseSeq`"). Whether an entity is deleted is a register holding the greatest clock among its create, set and delete operations: an edit later than the delete revives it, an edit earlier than the delete is stored in the fields but does not revive it, and a delete older than an edit does not delete. The typed text of an earlier edit is therefore never lost, only hidden with the deleted entity. Order-independent, so it needs no server state. |
+| A child (step, task) whose parent is deleted | Nothing revives the parent implicitly. The child is hidden with it; only an operation on the parent itself revives it. |
 | `delete` of something already deleted | No-op. |
 | Operation for an unknown entity (non-`create`) | Rejected with a clear error; the client reports it in a "sync issues" list and keeps the operation for inspection, not silently dropped. |
 | Manual order | Not modeled (owner decision, 2026-12-03): lists and tasks have no manual order, so there is no position field to conflict. |
@@ -83,7 +83,7 @@ iOS has no background sync: changes made with no signal upload the next time the
 | App killed between "apply to replica" and "append to outbox" | Impossible by construction (one transaction). |
 | Phone offline for days, desktop edits meanwhile | Phone's ops apply by the rules on reconnect; both sets of edits survive unless the same field was edited on both (greater clock wins). |
 | Same field edited on both devices offline | Greater clock wins; the loser is overwritten (acceptable for one user). |
-| Edit offline on phone, delete on desktop | Edit wins; the task reappears. |
+| Edit offline on phone, delete on desktop | The later clock decides: an edit made after the delete revives the task; an edit made before it stays on the deleted task. |
 | Phone clock is days ahead | Server rejects operations beyond the drift bound, and the client shows a clear "check your device clock" issue. |
 | Local storage evicted | Only unsynced operations are lost; the replica is rebuilt from the server. Mitigations: install to the Home Screen, request persistent storage, sync promptly, show the pending count. |
 | Server schema newer than the cached app | The sync response carries a version; the client refuses to sync and prompts for an update instead of corrupting data. |
@@ -102,6 +102,8 @@ IndexedDB stores: `replica` (lists, tasks, steps keyed by id, tombstones include
 ## 8. The core library and WASM
 
 The core is pure C#: `Apply(state, op)`, clock functions, validation, rebase. No I/O, no clocks read from the system (time is passed in), no randomness (ids are passed in), so it is deterministic and testable. The server calls it directly; the browser calls it through the .NET WebAssembly runtime with data crossing as JSON strings.
+
+**Implemented** in `src/Core/Sync`: `Hlc` (clock, `Send`, `Receive`, fixed-width string form that sorts like the clock), `Op` and `FieldValue` (a closed set of value types), `FieldRules` (fields per entity, required fields, validation and normalization: titles trimmed, empty notes become null, instants cut to milliseconds), `OpApplier.Apply` (the conflict rules; returns the new state, whether anything changed, which fields changed, or a rejection reason) and `ClocksJson` (the `Clocks` column: field name to clock string, plus `_life` for the delete register). Never-written fields have no clock, so an imported row's `{}` is older than any real operation. Referential checks (does the parent exist) are the caller's foreign keys, not Core's. Tests include FsCheck property tests: any delivery order with duplicates converges, and the result matches a clock-maximum oracle.
 
 **Spike (before committing):** a toy function compiled to WASM and called from a Vite React page on the real phone. Measure the runtime download size and cold start, confirm the service worker caches it for offline use, and check the airplane-mode edit, kill, reopen and later sync sequence. If it fails, port the core to TypeScript and keep both implementations honest with shared JSON test vectors.
 
@@ -128,4 +130,4 @@ The core is pure C#: `Apply(state, op)`, clock functions, validation, rebase. No
 
 ## 12. Inspiration
 
-The per-object revision idea (a write must name the version it is based on, so stale writes are detected) is how Wunderlist's public API handled concurrent updates; `baseSeq` plays a similar role here, and per-field clocks reduce how often it matters.
+The per-object revision idea (a write must name the version it is based on, so stale writes are detected) is how Wunderlist's public API handled concurrent updates; here per-field clocks play that role: they resolve every concurrent write without rejecting any.

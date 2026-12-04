@@ -64,7 +64,7 @@ Every synced table has the same bookkeeping columns:
 | `CreatedAt`, `UpdatedAt` | UTC instants. The importer sets `CreatedAt` explicitly. |
 | `DeletedAt` | Tombstone (null = alive). Rows are never physically deleted by the app. |
 | `Seq` | `bigint`, stamped on every write from the one-row `Meta` counter (not a SQL `SEQUENCE`; see below). The sync cursor: "give me everything with `Seq` greater than N". |
-| `Clocks` | JSON map of field name to hybrid logical clock; the per-field last-writer-wins state (see `sync.md`). |
+| `Clocks` | JSON map of field name to hybrid logical clock (plus `_life` for the delete register); the per-field last-writer-wins state (see `sync.md`). |
 
 ### Entities
 
@@ -126,7 +126,7 @@ The CLI (late) authenticates with a revocable personal token kept in `~/.config/
 
 ## 8. Offline and sync
 
-Summarized here, specified in [`sync.md`](sync.md): local replica plus outbox in IndexedDB, idempotent operations with unique ids, per-field last-writer-wins using hybrid logical clocks, tombstones, "edit beats delete" for concurrent changes (proposed), rebasing pending operations over fresh server state, and a visible pending-changes indicator. The app must be installed to the Home Screen on iOS, which is where storage is durable.
+Summarized here, specified in [`sync.md`](sync.md): local replica plus outbox in IndexedDB, idempotent operations with unique ids, per-field last-writer-wins using hybrid logical clocks, tombstones, the greatest clock decides edit-versus-delete (decided 2026-12-04), rebasing pending operations over fresh server state, and a visible pending-changes indicator. The app must be installed to the Home Screen on iOS, which is where storage is durable.
 
 ## 9. Import from Microsoft To Do
 
@@ -193,7 +193,7 @@ Resolved by the first export (2026-12-03), in general terms: notes are plain tex
 
 1. ~~Linked resources~~ Decided: not imported. ~~`Step`~~ Decided: built before the importer. (No open importer questions remain.)
 2. ~~Marking migration-day creation times~~ Decided: import as is, no flag.
-3. Edit versus delete conflict rule (proposed: edit wins).
+3. ~~Edit versus delete conflict rule~~ Decided 2026-12-04: the greatest clock decides (`sync.md` section 3).
 4. App Service tier; whether the free Azure SQL offer is still available and suitable.
 5. Backup destination and retention.
 6. Sign-in behavior inside an installed iOS web app (spike).
