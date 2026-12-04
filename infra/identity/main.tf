@@ -78,7 +78,7 @@ data "azurerm_service_plan" "plan" {
   resource_group_name = var.web_resource_group
 }
 
-data "azurerm_windows_web_app" "web" {
+data "azurerm_linux_web_app" "web" {
   count = var.app_layer_applied ? 1 : 0
 
   name                = local.app.web_app
@@ -107,7 +107,7 @@ locals {
     },
     var.app_layer_applied ? {
       service_plan = one(data.azurerm_service_plan.plan[*].id)
-      web_app      = one(data.azurerm_windows_web_app.web[*].id)
+      web_app      = one(data.azurerm_linux_web_app.web[*].id)
       sql_server   = one(data.azurerm_mssql_server.sql[*].id)
     } : {},
   )

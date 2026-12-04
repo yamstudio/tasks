@@ -19,15 +19,15 @@ data "azurerm_user_assigned_identity" "signin" {
 resource "azurerm_service_plan" "theseus" {
   name                = "theseus"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
-  os_type             = "Windows"
-  sku_name            = "F1"
+  location            = coalesce(var.web_location, data.azurerm_resource_group.web.location)
+  os_type             = "Linux"
+  sku_name            = var.app_service_sku
 }
 
-resource "azurerm_windows_web_app" "theseusweb" {
+resource "azurerm_linux_web_app" "theseusweb" {
   name                = "theseusweb"
   resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
+  location            = azurerm_service_plan.theseus.location
   service_plan_id     = azurerm_service_plan.theseus.id
 
   https_only                                     = true
@@ -47,13 +47,11 @@ resource "azurerm_windows_web_app" "theseusweb" {
     # Not a secret: the client id of the sign-in identity. The auth config below names this setting as its "client
     # secret", which makes App Service authenticate with the managed identity instead.
     OVERRIDE_USE_MI_FIC_ASSERTION_CLIENTID = data.azurerm_user_assigned_identity.signin.client_id
-  }
 
-  # No password: the app signs in to SQL as its managed identity. The app reads TASKS_DB_CONNECTION.
-  connection_string {
-    name  = "TASKS_DB_CONNECTION"
-    type  = "SQLAzure"
-    value = "Server=tcp:${azurerm_mssql_server.theseusdb.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.theseus.name};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;Authentication=\"Active Directory Default\";"
+    # No password: the app signs in to SQL as its managed identity. It is an app setting, not a "connection string"
+    # block, because the app reads the flat key TASKS_DB_CONNECTION (a connection string would reach .NET as
+    # ConnectionStrings:<name>, and the app would not find it).
+    TASKS_DB_CONNECTION = "Server=tcp:${azurerm_mssql_server.theseusdb.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.theseus.name};Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;Authentication=\"Active Directory Default\";"
   }
 
   # The Entra sign-in is the only thing protecting an API that has no auth of its own.
@@ -90,19 +88,16 @@ resource "azurerm_windows_web_app" "theseusweb" {
   }
 
   site_config {
-    always_on               = false # not available on the free tier
+    always_on               = var.app_service_sku != "F1" # not available on the free tier
     ftps_state              = "FtpsOnly"
     http2_enabled           = true
     minimum_tls_version     = "1.3"
     scm_minimum_tls_version = "1.2"
-    use_32_bit_worker       = true
     websockets_enabled      = false
     load_balancing_mode     = "LeastRequests"
-    managed_pipeline_mode   = "Integrated"
 
     application_stack {
-      current_stack  = "dotnet"
-      dotnet_version = "v11.0"
+      dotnet_version = "11.0"
     }
   }
 
