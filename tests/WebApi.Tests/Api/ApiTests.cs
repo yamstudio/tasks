@@ -143,6 +143,8 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Single(page.GetProperty("items").EnumerateArray());
         Assert.True(page.GetProperty("hasMore").GetBoolean());
         Assert.Equal([done], found.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+        var onlyDone = await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}&completedOnly=true", null, HttpStatusCode.OK);
+        Assert.Equal([done], onlyDone.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
     }
 
     [Fact]

@@ -1,0 +1,454 @@
+import type { Api } from './api';
+import { describeError } from './httpApi';
+import { upsertSorted } from './taskOrder';
+import type {
+  ListDto,
+  PatchListRequest,
+  PatchStepRequest,
+  PatchTaskRequest,
+  StepDto,
+  TaskDto,
+} from './types';
+
+// The app's state and every way it changes. Plain TypeScript with no framework imports: the UI layer only
+// subscribes (the Svelte store contract) and calls actions. Online-first: the server is the truth, edits are
+// applied locally at once and rolled back with a message if the server refuses them.
+
+export interface CompletedState {
+  expanded: boolean;
+  loaded: boolean;
+  loading: boolean;
+  items: TaskDto[];
+  hasMore: boolean;
+}
+
+export interface AppState {
+  lists: ListDto[];
+  listsLoaded: boolean;
+  selectedListId: string | null;
+  /** Non-empty means "search every list"; the list view is then not shown. */
+  query: string;
+  open: TaskDto[];
+  openLoading: boolean;
+  completed: CompletedState;
+  results: TaskDto[];
+  searching: boolean;
+  /** The task open in the detail panel. Kept here, not looked up, so it survives leaving every list (completing it). */
+  selectedTask: TaskDto | null;
+  steps: StepDto[];
+  error: string | null;
+}
+
+export const OPEN_LIMIT = 5000;
+export const COMPLETED_PAGE = 100;
+export const SEARCH_LIMIT = 200;
+
+const noCompleted = (): CompletedState => ({
+  expanded: false,
+  loaded: false,
+  loading: false,
+  items: [],
+  hasMore: false,
+});
+
+const initialState = (): AppState => ({
+  lists: [],
+  listsLoaded: false,
+  selectedListId: null,
+  query: '',
+  open: [],
+  openLoading: false,
+  completed: noCompleted(),
+  results: [],
+  searching: false,
+  selectedTask: null,
+  steps: [],
+  error: null,
+});
+
+/** `patch` applied to a task as the server will apply it (titles trimmed, empty notes become null). */
+export function applyTaskPatch(task: TaskDto, patch: PatchTaskRequest): TaskDto {
+  const next = { ...task };
+  if (patch.title != null) next.title = patch.title.trim();
+  if (patch.starred != null) next.starred = patch.starred;
+  if (patch.listId != null) next.listId = patch.listId;
+  if (patch.notes !== undefined) next.notes = patch.notes === '' ? null : patch.notes;
+  if (patch.dueDate !== undefined) next.dueDate = patch.dueDate;
+  if (patch.completedAt !== undefined) next.completedAt = patch.completedAt;
+  return next;
+}
+
+const sortedByName = (lists: ListDto[]) =>
+  [...lists].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+export type Store = ReturnType<typeof createStore>;
+
+export function createStore(api: Api, options: { now?: () => Date } = {}) {
+  const now = options.now ?? (() => new Date());
+  let state = initialState();
+  const listeners = new Set<(state: AppState) => void>();
+  // Bumped whenever the visible set of tasks changes source, so a slow response for the old view is ignored.
+  let view = 0;
+  // Bumped whenever a task is added, changed or removed here, so a load that started before that is known to be old.
+  let tasksRev = 0;
+  // Bumped by every change to the lists made here, so a list fetch that started earlier cannot overwrite it.
+  let listsRev = 0;
+  // Edits to one task run one after another, so the last edit is the last the server sees.
+  const chains = new Map<string, Promise<void>>();
+
+  function set(change: Partial<AppState>) {
+    state = { ...state, ...change };
+    for (const listener of [...listeners]) listener(state);
+  }
+
+  const fail = (error: unknown) => set({ error: describeError(error) });
+
+  const findTask = (id: string): TaskDto | undefined =>
+    state.open.find((t) => t.id === id) ??
+    state.completed.items.find((t) => t.id === id) ??
+    state.results.find((t) => t.id === id) ??
+    (state.selectedTask?.id === id ? state.selectedTask : undefined);
+
+  // Tasks the person deleted whose request has not finished: an edit that fails must not bring them back.
+  const deleting = new Set<string>();
+
+  /** Puts `task` where it belongs in the current view (or removes it if it no longer belongs). */
+  function place(task: TaskDto): Partial<AppState> {
+    tasksRev++;
+    const inSearch = state.query !== '';
+    const selected = state.selectedTask?.id === task.id ? { selectedTask: task } : {};
+    const withoutIt = {
+      ...selected,
+      open: state.open.filter((t) => t.id !== task.id),
+      completed: { ...state.completed, items: state.completed.items.filter((t) => t.id !== task.id) },
+      results: state.results.filter((t) => t.id !== task.id),
+    };
+    if (inSearch) {
+      const wasShown = state.results.some((t) => t.id === task.id);
+      return { ...withoutIt, results: wasShown ? upsertSorted(state.results, task) : withoutIt.results };
+    }
+    if (task.listId !== state.selectedListId) return withoutIt;
+    if (task.completedAt === null) return { ...withoutIt, open: upsertSorted(state.open, task) };
+    return state.completed.loaded
+      ? {
+          ...withoutIt,
+          completed: { ...withoutIt.completed, items: upsertSorted(state.completed.items, task) },
+        }
+      : withoutIt;
+  }
+
+  const remove = (id: string): Partial<AppState> => {
+    tasksRev++;
+    return {
+      open: state.open.filter((t) => t.id !== id),
+      completed: { ...state.completed, items: state.completed.items.filter((t) => t.id !== id) },
+      results: state.results.filter((t) => t.id !== id),
+      ...(state.selectedTask?.id === id ? { selectedTask: null, steps: [] } : {}),
+    };
+  };
+
+  /**
+   * Runs a load of tasks and returns its answer, unless the view moved on (then nothing). If a task was changed here
+   * while the load was in flight, the answer predates that change, so it is asked for again (a few times at most).
+   */
+  async function loadSettled<T>(token: number, load: () => Promise<T>): Promise<T | undefined> {
+    for (let attempt = 0; ; attempt++) {
+      const rev = tasksRev;
+      const answer = await load();
+      if (token !== view) return undefined;
+      if (rev === tasksRev || attempt >= 2) return answer;
+    }
+  }
+
+  async function loadOpen(listId: string, token: number) {
+    try {
+      const page = await loadSettled(token, () => api.getTasks({ listId, limit: OPEN_LIMIT }));
+      if (page) set({ open: page.items, openLoading: false });
+    } catch (error) {
+      if (token === view) {
+        set({ openLoading: false });
+        fail(error);
+      }
+    }
+  }
+
+  async function selectList(id: string) {
+    const token = ++view;
+    set({
+      selectedListId: id,
+      query: '',
+      open: [],
+      openLoading: true,
+      completed: noCompleted(),
+      results: [],
+      searching: false,
+      selectedTask: null,
+      steps: [],
+    });
+    await loadOpen(id, token);
+  }
+
+  async function loadCompleted(more: boolean) {
+    const listId = state.selectedListId;
+    if (listId === null || state.completed.loading) return;
+    const token = view;
+    set({ completed: { ...state.completed, expanded: true, loading: true } });
+    try {
+      const ask = () =>
+        api.getTasks({
+          listId,
+          completedOnly: true,
+          limit: COMPLETED_PAGE,
+          offset: more ? state.completed.items.length : 0,
+        });
+      // The first page is asked for again if a task changed meanwhile; a "more" page continues from what is shown.
+      const page = more ? await ask() : await loadSettled(token, ask);
+      if (!page || token !== view) return;
+      // Completing or reopening tasks while paging can shift pages, so a task may arrive twice: keep one copy.
+      const known = new Set(more ? state.completed.items.map((t) => t.id) : []);
+      const fresh = page.items.filter((t) => !known.has(t.id));
+      set({
+        completed: {
+          expanded: true,
+          loaded: true,
+          loading: false,
+          hasMore: page.hasMore,
+          items: more ? [...state.completed.items, ...fresh] : fresh,
+        },
+      });
+    } catch (error) {
+      if (token === view) {
+        set({ completed: { ...state.completed, loading: false } });
+        fail(error);
+      }
+    }
+  }
+
+  function enqueue(id: string, work: () => Promise<void>): Promise<void> {
+    const next = (chains.get(id) ?? Promise.resolve()).then(work);
+    const tail = next.catch(() => undefined);
+    chains.set(id, tail);
+    void tail.then(() => {
+      if (chains.get(id) === tail) chains.delete(id);
+    });
+    return next;
+  }
+
+  async function updateTask(id: string, patch: PatchTaskRequest) {
+    const before = findTask(id);
+    if (!before) return;
+    set(place(applyTaskPatch(before, patch)));
+    await enqueue(id, async () => {
+      try {
+        set(place(await api.patchTask(id, patch)));
+      } catch (error) {
+        // Put back what the screen showed before this edit; anything queued behind it will do the same.
+        if (!deleting.has(id)) set(place(before));
+        fail(error);
+      }
+    });
+  }
+
+  async function loadSteps(taskId: string) {
+    try {
+      const steps = await api.getSteps(taskId);
+      if (state.selectedTask?.id === taskId) set({ steps });
+    } catch (error) {
+      if (state.selectedTask?.id === taskId) fail(error);
+    }
+  }
+
+  return {
+    getState: () => state,
+
+    /** The Svelte store contract: calls `run` now and after every change. */
+    subscribe(run: (state: AppState) => void): () => void {
+      listeners.add(run);
+      run(state);
+      return () => {
+        listeners.delete(run);
+      };
+    },
+
+    async init(preferredListId: string | null = null) {
+      const rev = listsRev;
+      const openBefore = state.selectedListId;
+      try {
+        const fetched = sortedByName(await api.getLists());
+        // If the person changed the lists while this was in flight, what they did is newer than what arrived.
+        const lists = rev === listsRev ? fetched : state.lists;
+        set({ lists, listsLoaded: true });
+        if (state.selectedListId !== openBefore) return; // they opened a list meanwhile; keep theirs
+        const pick = lists.find((l) => l.id === preferredListId) ?? lists[0];
+        if (pick) await selectList(pick.id);
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    selectList,
+
+    async setQuery(text: string) {
+      const query = text.trim();
+      if (query === '') {
+        if (state.query !== '' && state.selectedListId !== null) await selectList(state.selectedListId);
+        else set({ query: '', results: [], searching: false });
+        return;
+      }
+      const token = ++view;
+      set({ query, searching: true, selectedTask: null, steps: [] });
+      try {
+        const page = await api.getTasks({ q: query, includeCompleted: true, limit: SEARCH_LIMIT });
+        if (token === view) set({ results: page.items, searching: false });
+      } catch (error) {
+        if (token === view) {
+          set({ searching: false });
+          fail(error);
+        }
+      }
+    },
+
+    async addTask(title: string) {
+      const listId = state.selectedListId;
+      const text = title.trim();
+      if (!text || listId === null || state.query !== '') return;
+      try {
+        set(place(await api.createTask({ listId, title: text })));
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    updateTask,
+    toggleDone: (id: string) => {
+      const task = findTask(id);
+      return task
+        ? updateTask(id, { completedAt: task.completedAt === null ? now().toISOString() : null })
+        : Promise.resolve();
+    },
+    toggleStar: (id: string) => {
+      const task = findTask(id);
+      return task ? updateTask(id, { starred: !task.starred }) : Promise.resolve();
+    },
+
+    async deleteTask(id: string) {
+      const before = findTask(id);
+      if (!before) return;
+      const wasSelected = state.selectedTask?.id === id;
+      deleting.add(id);
+      set(remove(id));
+      await enqueue(id, async () => {
+        try {
+          await api.deleteTask(id);
+          deleting.delete(id);
+        } catch (error) {
+          deleting.delete(id);
+          set({ ...place(before), ...(wasSelected ? { selectedTask: before } : {}) });
+          fail(error);
+        }
+      });
+    },
+
+    setCompletedExpanded(expanded: boolean) {
+      if (!expanded) set({ completed: { ...state.completed, expanded: false } });
+      else if (state.completed.loaded) set({ completed: { ...state.completed, expanded: true } });
+      else void loadCompleted(false);
+    },
+    loadMoreCompleted: () => loadCompleted(true),
+
+    async selectTask(id: string | null) {
+      set({ selectedTask: id === null ? null : (findTask(id) ?? null), steps: [] });
+      if (id !== null) await loadSteps(id);
+    },
+
+    async addStep(title: string) {
+      const taskId = state.selectedTask?.id ?? null;
+      const text = title.trim();
+      if (!text || taskId === null) return;
+      try {
+        const step = await api.createStep(taskId, text);
+        if (state.selectedTask?.id === taskId) set({ steps: [...state.steps, step] });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async updateStep(id: string, patch: PatchStepRequest) {
+      const before = state.steps.find((s) => s.id === id);
+      if (!before) return;
+      const mirror = (s: StepDto): StepDto => ({
+        ...s,
+        ...(patch.title != null ? { title: patch.title.trim() } : {}),
+        ...(patch.completedAt !== undefined ? { completedAt: patch.completedAt } : {}),
+      });
+      set({ steps: state.steps.map((s) => (s.id === id ? mirror(s) : s)) });
+      await enqueue(id, async () => {
+        try {
+          const saved = await api.patchStep(id, patch);
+          set({ steps: state.steps.map((s) => (s.id === id ? saved : s)) });
+        } catch (error) {
+          set({ steps: state.steps.map((s) => (s.id === id ? before : s)) });
+          fail(error);
+        }
+      });
+    },
+
+    async deleteStep(id: string) {
+      const before = state.steps;
+      set({ steps: before.filter((s) => s.id !== id) });
+      await enqueue(id, async () => {
+        try {
+          await api.deleteStep(id);
+        } catch (error) {
+          set({ steps: before });
+          fail(error);
+        }
+      });
+    },
+
+    async createList(name: string) {
+      const text = name.trim();
+      if (!text) return;
+      try {
+        const list = await api.createList(text);
+        listsRev++;
+        set({ lists: sortedByName([...state.lists, list]) });
+        await selectList(list.id);
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async renameList(id: string, name: string) {
+      const patch: PatchListRequest = { name };
+      try {
+        const saved = await api.patchList(id, patch);
+        listsRev++;
+        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    async deleteList(id: string) {
+      try {
+        await api.deleteList(id);
+      } catch (error) {
+        fail(error);
+        return;
+      }
+      const lists = state.lists.filter((l) => l.id !== id);
+      listsRev++;
+      set({ lists });
+      if (state.selectedListId !== id) return;
+      const next = lists[0];
+      if (next) await selectList(next.id);
+      else {
+        view++;
+        set({ selectedListId: null, open: [], completed: noCompleted(), selectedTask: null, steps: [] });
+      }
+    },
+
+    dismissError: () => set({ error: null }),
+  };
+}

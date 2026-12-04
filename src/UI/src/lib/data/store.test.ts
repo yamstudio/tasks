@@ -1,0 +1,376 @@
+import { describe, expect, it } from 'vitest';
+
+import { createFakeApi } from './fakeApi';
+import { COMPLETED_PAGE, createStore } from './store';
+
+const fixed = () => new Date('2027-03-09T10:00:00.000Z');
+
+function setup() {
+  const fake = createFakeApi();
+  const home = fake.seedList('Home');
+  const work = fake.seedList('Work');
+  const store = createStore(fake.api, { now: fixed });
+  return { fake, home, work, store };
+}
+
+const titles = (tasks: { title: string }[]) => tasks.map((t) => t.title);
+
+describe('loading', () => {
+  it('opens the preferred list, or the first by name, with its open tasks', async () => {
+    const { fake, home, work, store } = setup();
+    fake.seedTask(home.id, 'Water the plants');
+    fake.seedTask(work.id, 'File the report');
+
+    await store.init(work.id);
+    expect(store.getState().selectedListId).toBe(work.id);
+    expect(titles(store.getState().open)).toEqual(['File the report']);
+
+    await store.init(null);
+    expect(store.getState().selectedListId).toBe(home.id);
+  });
+
+  it('shows completed tasks only after asking, and pages through them without repeats', async () => {
+    const { fake, home, store } = setup();
+    fake.seedTask(home.id, 'Open one');
+    for (let i = 0; i < 250; i++) {
+      fake.seedTask(home.id, `Done ${i}`, {
+        completedAt: new Date(Date.UTC(2027, 0, 1, 0, 0, i)).toISOString(),
+      });
+    }
+    await store.init(home.id);
+    expect(store.getState().completed.loaded).toBe(false);
+    expect(fake.calls.filter((c) => c === 'getTasks')).toHaveLength(1);
+
+    store.setCompletedExpanded(true);
+    await vi_waitFor(() => store.getState().completed.loaded);
+    expect(store.getState().completed.items).toHaveLength(COMPLETED_PAGE);
+    expect(store.getState().completed.hasMore).toBe(true);
+    expect(store.getState().completed.items[0]?.title).toBe('Done 249'); // newest first
+
+    await store.loadMoreCompleted();
+    await store.loadMoreCompleted();
+    const ids = store.getState().completed.items.map((t) => t.id);
+    expect(ids).toHaveLength(250);
+    expect(new Set(ids).size).toBe(250);
+    expect(store.getState().completed.hasMore).toBe(false);
+  });
+
+  it('ignores a slow answer for a list the person has already left', async () => {
+    const { fake, home, work, store } = setup();
+    fake.seedTask(home.id, 'Home task');
+    fake.seedTask(work.id, 'Work task');
+    const release = fake.hold('getTasks');
+    const slow = store.selectList(home.id);
+    release();
+    await slow;
+    const second = store.selectList(work.id);
+    await second;
+
+    expect(titles(store.getState().open)).toEqual(['Work task']);
+  });
+
+  it('keeps the newer view when an older request finishes last', async () => {
+    const { fake, home, work, store } = setup();
+    fake.seedTask(home.id, 'Home task');
+    fake.seedTask(work.id, 'Work task');
+    const release = fake.hold('getTasks');
+    const first = store.selectList(home.id); // waits on the hold
+    const second = store.selectList(work.id); // also waits
+    release();
+    await Promise.all([first, second]);
+
+    expect(store.getState().selectedListId).toBe(work.id);
+    expect(titles(store.getState().open)).toEqual(['Work task']);
+  });
+});
+
+describe('a slow first load', () => {
+  it('does not wipe a list created while the first fetch of the lists was still in flight', async () => {
+    const fake = createFakeApi();
+    const store = createStore(fake.api, { now: fixed });
+    const release = fake.hold('getLists');
+
+    const loading = store.init(null); // asks the server, which answers "no lists" slowly
+    await store.createList('Errands');
+    release();
+    await loading;
+
+    expect(store.getState().lists.map((l) => l.name)).toEqual(['Errands']);
+    expect(store.getState().selectedListId).toBe(store.getState().lists[0]?.id);
+    expect(store.getState().listsLoaded).toBe(true);
+  });
+});
+
+describe('a task added while its list is still loading', () => {
+  it('is not wiped when the older answer for the list arrives afterwards', async () => {
+    const { fake, home, store } = setup();
+    fake.seedTask(home.id, 'Already there');
+    await store.init(home.id);
+    const release = fake.hold('getTasks');
+
+    const reopening = store.selectList(home.id); // asks again; the server's answer is already fixed, but slow
+    await store.addTask('Buy stamps'); // created on the server while that answer is on its way
+    release();
+    await reopening;
+
+    expect(titles(store.getState().open).sort()).toEqual(['Already there', 'Buy stamps']);
+  });
+
+  it('is not wiped from the completed fold either', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pay the bill');
+    await store.init(home.id);
+    const release = fake.hold('getTasks');
+
+    store.setCompletedExpanded(true); // asks for completed tasks: none yet
+    await store.toggleDone(task.id); // completed while that answer is on its way
+    release();
+    await vi_waitFor(() => store.getState().completed.loaded);
+
+    expect(titles(store.getState().completed.items)).toEqual(['Pay the bill']);
+  });
+});
+
+describe('editing tasks', () => {
+  it('adds a trimmed task at the top and ignores blank input', async () => {
+    const { fake, home, store } = setup();
+    fake.seedTask(home.id, 'Existing');
+    await store.init(home.id);
+
+    await store.addTask('   ');
+    await store.addTask('  Buy stamps ');
+
+    expect(titles(store.getState().open)).toEqual(['Buy stamps', 'Existing']);
+  });
+
+  it('completes a task at once, before the server answers, and keeps it there', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pay the bill');
+    await store.init(home.id);
+    const release = fake.hold('patchTask');
+
+    const pending = store.toggleDone(task.id);
+    expect(store.getState().open).toHaveLength(0); // optimistic
+    release();
+    await pending;
+
+    expect(fake.serverTask(task.id)?.completedAt).toBe('2027-03-09T10:00:00.000Z');
+    expect(store.getState().open).toHaveLength(0);
+  });
+
+  it('shows a completed task in the completed fold when that fold is loaded, and reopening moves it back', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pay the bill');
+    await store.init(home.id);
+    store.setCompletedExpanded(true);
+    await vi_waitFor(() => store.getState().completed.loaded);
+
+    await store.toggleDone(task.id);
+    expect(titles(store.getState().completed.items)).toEqual(['Pay the bill']);
+    await store.toggleDone(task.id);
+
+    expect(titles(store.getState().open)).toEqual(['Pay the bill']);
+    expect(store.getState().completed.items).toHaveLength(0);
+  });
+
+  it('puts the task back and says so when the server refuses the edit', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pay the bill');
+    await store.init(home.id);
+    fake.failNext('patchTask', new TypeError('network'));
+
+    await store.toggleDone(task.id);
+
+    expect(titles(store.getState().open)).toEqual(['Pay the bill']);
+    expect(store.getState().error).toBe("Can't reach the server.");
+    store.dismissError();
+    expect(store.getState().error).toBeNull();
+  });
+
+  it('sends quick edits to one task in order, so the last edit wins', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Draft');
+    await store.init(home.id);
+
+    const edits = [
+      store.updateTask(task.id, { title: 'One' }),
+      store.updateTask(task.id, { title: 'Two' }),
+      store.updateTask(task.id, { notes: 'Fern first' }),
+    ];
+    await Promise.all(edits);
+
+    expect(fake.serverTask(task.id)).toMatchObject({ title: 'Two', notes: 'Fern first' });
+    expect(store.getState().open[0]).toMatchObject({ title: 'Two', notes: 'Fern first' });
+  });
+
+  it('applies a patch the way the server does: trimmed titles, empty notes cleared, null clears a date', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Draft', { notes: 'old', dueDate: '2027-03-09' });
+    await store.init(home.id);
+
+    const pending = store.updateTask(task.id, { title: '  Final  ', notes: '', dueDate: null });
+    expect(store.getState().open[0]).toMatchObject({ title: 'Final', notes: null, dueDate: null });
+    await pending;
+  });
+
+  it('deletes at once and restores the task, still selected, if the server refuses', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Keep me');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+    fake.failNext('deleteTask');
+
+    const pending = store.deleteTask(task.id);
+    expect(store.getState().open).toHaveLength(0);
+    expect(store.getState().selectedTask).toBeNull();
+    await pending;
+
+    expect(titles(store.getState().open)).toEqual(['Keep me']);
+    expect(store.getState().selectedTask?.id).toBe(task.id);
+    expect(store.getState().error).toBe('boom');
+  });
+});
+
+describe('the open task', () => {
+  it('stays open, and editable, when completing it takes it out of every list', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pay the bill');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+
+    await store.toggleDone(task.id);
+    expect(store.getState().open).toHaveLength(0);
+    expect(store.getState().selectedTask).toMatchObject({
+      id: task.id,
+      completedAt: '2027-03-09T10:00:00.000Z',
+    });
+
+    await store.toggleDone(task.id); // reopen from the detail panel
+    expect(titles(store.getState().open)).toEqual(['Pay the bill']);
+    expect(store.getState().selectedTask?.completedAt).toBeNull();
+  });
+
+  it('does not bring a deleted task back when an earlier edit of it fails', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Gone soon');
+    await store.init(home.id);
+    fake.failNext('patchTask');
+
+    const edit = store.updateTask(task.id, { starred: true });
+    const removal = store.deleteTask(task.id);
+    await Promise.all([edit, removal]);
+
+    expect(store.getState().open).toHaveLength(0);
+  });
+});
+
+describe('search', () => {
+  it('searches every list, completed tasks included, and returns to the list when cleared', async () => {
+    const { fake, home, work, store } = setup();
+    fake.seedTask(home.id, 'Fern watering');
+    fake.seedTask(work.id, 'Fern report', { completedAt: '2027-01-01T00:00:00Z' });
+    fake.seedTask(work.id, 'Unrelated');
+    await store.init(home.id);
+
+    await store.setQuery('  fern ');
+    expect(titles(store.getState().results)).toEqual(['Fern watering', 'Fern report']);
+
+    await store.setQuery('');
+    expect(store.getState().query).toBe('');
+    expect(store.getState().selectedListId).toBe(home.id);
+    expect(titles(store.getState().open)).toEqual(['Fern watering']);
+  });
+
+  it('does not add tasks while searching', async () => {
+    const { fake, home, store } = setup();
+    await store.init(home.id);
+    await store.setQuery('anything');
+
+    await store.addTask('Should not be created');
+
+    expect(fake.calls).not.toContain('createTask');
+  });
+});
+
+describe('steps', () => {
+  it('loads a task’s steps when it is selected, and adds, completes and removes them', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pack');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+
+    await store.addStep(' Charger ');
+    const step = store.getState().steps[0]!;
+    expect(step.title).toBe('Charger');
+    await store.updateStep(step.id, { completedAt: '2027-03-09T10:00:00Z' });
+    expect(store.getState().steps[0]?.completedAt).toBe('2027-03-09T10:00:00Z');
+    await store.deleteStep(step.id);
+
+    expect(store.getState().steps).toHaveLength(0);
+  });
+
+  it('puts a step back when removing it fails', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Pack');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+    await store.addStep('Charger');
+    fake.failNext('deleteStep');
+
+    await store.deleteStep(store.getState().steps[0]!.id);
+
+    expect(titles(store.getState().steps)).toEqual(['Charger']);
+  });
+});
+
+describe('lists', () => {
+  it('creates and opens a list, renames it, and moves on when the open list is deleted', async () => {
+    const { home, store } = setup();
+    await store.init(home.id);
+
+    await store.createList('  Errands ');
+    const errands = store.getState().lists.find((l) => l.name === 'Errands')!;
+    expect(store.getState().selectedListId).toBe(errands.id);
+
+    await store.renameList(errands.id, 'Chores');
+    expect(store.getState().lists.map((l) => l.name)).toEqual(['Chores', 'Home', 'Work']);
+
+    await store.deleteList(errands.id);
+    expect(store.getState().lists.map((l) => l.name)).toEqual(['Home', 'Work']);
+    expect(store.getState().selectedListId).not.toBe(errands.id);
+  });
+
+  it('shows no list at all after the last one is deleted', async () => {
+    const fake = createFakeApi();
+    const only = fake.seedList('Only');
+    const store = createStore(fake.api, { now: fixed });
+    await store.init(only.id);
+
+    await store.deleteList(only.id);
+
+    expect(store.getState()).toMatchObject({ selectedListId: null, lists: [] });
+  });
+});
+
+describe('subscribe', () => {
+  it('calls the listener at once and after changes until it unsubscribes', async () => {
+    const { home, store } = setup();
+    const seen: (string | null)[] = [];
+    const stop = store.subscribe((s) => seen.push(s.selectedListId));
+    expect(seen).toEqual([null]);
+
+    await store.init(home.id);
+    expect(seen.at(-1)).toBe(home.id);
+    stop();
+    const count = seen.length;
+    await store.selectList(home.id);
+
+    expect(seen).toHaveLength(count);
+  });
+});
+
+/** Waits until `condition` holds (the store starts some loads without returning their promise). */
+async function vi_waitFor(condition: () => boolean) {
+  for (let i = 0; i < 100 && !condition(); i++) await new Promise((r) => setTimeout(r, 0));
+  expect(condition()).toBe(true);
+}

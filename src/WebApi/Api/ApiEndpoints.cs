@@ -9,7 +9,8 @@ using Tasks.WebApi.Data;
 namespace Tasks.WebApi.Api;
 
 /// <summary>
-/// Stage 1 REST (docs/design.md section 6). Every write goes through <see cref="EntityWriter"/> and so through the
+/// Stage 1 REST (docs/design.md section 6). <c>GET /api/tasks</c> lists open tasks by default, <c>includeCompleted</c> adds the completed ones, <c>completedOnly</c> returns just those (newest first), so a client can page through them without knowing how many tasks are open.
+/// Every write goes through <see cref="EntityWriter"/> and so through the
 /// Core's rules. Deleting tombstones; a tombstoned entity, and the children of one, read as not found.
 /// </summary>
 public static class ApiEndpoints
@@ -67,7 +68,7 @@ public static class ApiEndpoints
     private static void MapTasks(RouteGroupBuilder g)
     {
         g.MapGet("/", async Task<Ok<TaskPage>> (
-            TasksDbContext db, Guid? listId, bool? includeCompleted, string? q, int? limit, int? offset, CancellationToken ct) =>
+            TasksDbContext db, Guid? listId, bool? includeCompleted, bool? completedOnly, string? q, int? limit, int? offset, CancellationToken ct) =>
         {
             var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
             var query = db.Tasks.AsNoTracking().Where(t => t.DeletedAt == null && t.List!.DeletedAt == null);
@@ -76,7 +77,11 @@ public static class ApiEndpoints
                 query = query.Where(t => t.ListId == list);
             }
 
-            if (includeCompleted != true)
+            if (completedOnly == true)
+            {
+                query = query.Where(t => t.CompletedAt != null);
+            }
+            else if (includeCompleted != true)
             {
                 query = query.Where(t => t.CompletedAt == null);
             }

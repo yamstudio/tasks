@@ -47,7 +47,7 @@ The **core library** (C#, no I/O) holds the domain rules: applying operations, m
 |---|---|---|
 | Server | ASP.NET Core (current LTS or newer), EF Core | Known quantity; one controller or endpoint group per entity. |
 | Database | Azure SQL, Basic tier to start | Throwaway SQL Server container (Podman) for development, guarded so tools refuse non-local databases. |
-| UI | React + TypeScript + Vite, installable PWA | TanStack Query is not used for synced data (the replica is the store); see `sync.md`. |
+| UI | Svelte 5 (runes, no SvelteKit) + TypeScript (strict) + Vite, installable PWA | API client generated from `openapi.json` with oazapfts (gitignored, `npm run gen`). A framework-agnostic store (`src/lib/data/store.ts`) holds state, optimistic edits and stale-response guards; components only render it. Online-first is a stage, not the destination: the destination is the offline replica and outbox running the Core rules in the browser through the NetWasm module (`src/Wasm`, not yet wired into the UI; iOS check pending). Until then a reload mid-request loses the save. Auth is a TODO (Entra). See `sync.md` |
 | Sync core | C# class library, WASM in the browser | **Decided**: NetWasm, accepted risk (pre-1.0). Fallback: TypeScript port. |
 | Local storage | IndexedDB (via a small wrapper) | Replica, outbox, metadata. |
 | Auth | Entra sign-in restricted to the owner's personal Microsoft account | CLI later uses a revocable personal token stored outside the repo. |
@@ -155,7 +155,7 @@ scripts/         export-todo.zsh  dev-db.zsh  dev-api.zsh  ...
 src/Core/        sync and domain rules (C#, no I/O)
 src/WebApi/      ASP.NET Core API, EF Core, migrations
 src/Importer/    reads the export, writes the database
-src/UI/          React PWA
+src/UI/          Svelte PWA
 tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
 ```
 

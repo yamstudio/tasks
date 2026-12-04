@@ -83,3 +83,28 @@ jobs:
         run: dotnet build --no-restore --configuration Release
       - name: Test
         run: dotnet test --no-build --configuration Release
+
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/UI
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/UI/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Type and Svelte checks (also generates the API client from the committed spec)
+        run: npm run check
+      - name: Lint
+        run: npm run lint
+      - name: Format
+        run: npm run format:check
+      - name: Unit and component tests
+        run: npm test
+      - name: Build
+        run: npm run build

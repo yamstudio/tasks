@@ -1,0 +1,141 @@
+<script lang="ts">
+  import { app, store } from '../app.svelte';
+  import { localIsoDate } from '../data/dates';
+  import type { TaskDto } from '../data/types';
+  import AddTask from './AddTask.svelte';
+  import Icon from './Icon.svelte';
+  import TaskRow from './TaskRow.svelte';
+
+  const ui = $derived(app.state);
+  const searching = $derived(ui.query !== '');
+  const today = localIsoDate();
+  const listNames = $derived(new Map(ui.lists.map((l) => [l.id, l.name])));
+  const selectedId = $derived(ui.selectedTask?.id);
+</script>
+
+{#snippet row(task: TaskDto, showList: boolean)}
+  <TaskRow
+    {task}
+    {today}
+    selected={task.id === selectedId}
+    listName={showList ? listNames.get(task.listId) : undefined}
+    ontoggle={() => store.toggleDone(task.id)}
+    onstar={() => store.toggleStar(task.id)}
+    onopen={() => store.selectTask(task.id)}
+  />
+{/snippet}
+
+{#if searching}
+  <section aria-label="Search results" aria-busy={ui.searching}>
+    {#if ui.searching && ui.results.length === 0}
+      <p class="empty">Searching…</p>
+    {:else if ui.results.length === 0}
+      <p class="empty">Nothing found.</p>
+    {:else}
+      <ul class="card">
+        {#each ui.results as task (task.id)}
+          {@render row(task, true)}
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{:else if ui.selectedListId !== null}
+  <AddTask onadd={(title) => store.addTask(title)} />
+
+  <section aria-label="Open tasks" aria-busy={ui.openLoading}>
+    {#if ui.openLoading}
+      <p class="empty">Loading…</p>
+    {:else if ui.open.length === 0}
+      <p class="empty">Nothing to do here.</p>
+    {:else}
+      <ul class="card">
+        {#each ui.open as task (task.id)}
+          {@render row(task, false)}
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="completed" aria-label="Completed tasks">
+    <button
+      type="button"
+      class="fold"
+      aria-expanded={ui.completed.expanded}
+      onclick={() => store.setCompletedExpanded(!ui.completed.expanded)}
+    >
+      <span class="chevron" class:open={ui.completed.expanded}><Icon name="chevron" size={18} /></span>
+      Completed
+    </button>
+    {#if ui.completed.expanded}
+      {#if ui.completed.loading && ui.completed.items.length === 0}
+        <p class="empty">Loading…</p>
+      {:else if ui.completed.items.length === 0}
+        <p class="empty">Nothing completed yet.</p>
+      {:else}
+        <ul class="card">
+          {#each ui.completed.items as task (task.id)}
+            {@render row(task, false)}
+          {/each}
+        </ul>
+        {#if ui.completed.hasMore}
+          <button
+            type="button"
+            class="more"
+            disabled={ui.completed.loading}
+            onclick={() => store.loadMoreCompleted()}
+          >
+            {ui.completed.loading ? 'Loading…' : 'Show more'}
+          </button>
+        {/if}
+      {/if}
+    {/if}
+  </section>
+{:else if ui.listsLoaded}
+  <p class="empty">Create a list to get started.</p>
+{/if}
+
+<style>
+  .card {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .empty {
+    margin: 1.5rem 0;
+    text-align: center;
+    color: var(--muted);
+  }
+  .completed {
+    margin-top: 1.25rem;
+  }
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.4rem 0.25rem;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .chevron {
+    display: grid;
+    transition: transform 0.15s;
+  }
+  .chevron.open {
+    transform: rotate(90deg);
+  }
+  .more {
+    display: block;
+    margin: 0.75rem auto 0;
+    padding: 0.55rem 1.1rem;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: var(--shadow-card);
+  }
+</style>
