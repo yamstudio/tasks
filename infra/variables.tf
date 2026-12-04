@@ -33,8 +33,14 @@ variable "aad_client_id" {
   description = "Client id of the theseus-web sign-in app registration (output signin_client_id of infra/identity)."
 }
 
+variable "web_location" {
+  type        = string
+  description = "Region for the App Service plan and web app. Null means the resource group's region. Set it when the subscription has no App Service quota there (quota is per region)."
+  default     = null
+}
+
 variable "app_service_sku" {
   type        = string
-  description = "App Service plan SKU (Linux). B1 is the default. F1 is free but needs free-tier quota (a new subscription may have none) and has no always-on."
+  description = "App Service plan SKU (Linux). B1 is the default. F1 is free but needs free-tier quota (a subscription may have none in a given region) and has no always-on."
   default     = "B1"
 }
