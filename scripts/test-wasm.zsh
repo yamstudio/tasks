@@ -17,20 +17,13 @@ if (( $#opt_h )); then usage; exit 0; fi
 
 local root=${0:A:h:h}
 
-# NetWasm needs SDK >= 10.0.303; use a user-local SDK when there is one (no sudo, system SDK untouched).
-local sdk_root=${TASKS_WASM_DOTNET_ROOT:-$HOME/.local/share/dotnet-spike}
-if [[ -x $sdk_root/dotnet ]]; then
-  export DOTNET_ROOT=$sdk_root
-  path=($sdk_root $path)
-fi
 if (( ! $+commands[node] )); then print -u2 "node is required"; exit 1; fi
-if (( ! $+commands[dotnet] )); then print -u2 "dotnet is required"; exit 1; fi
 
 if (( $#opt_n )); then
-  print "dotnet publish $root/src/Wasm -c Release"
+  $root/scripts/publish-wasm.zsh -n
   print "node --test $root/tests/wasm/"
   exit 0
 fi
 
-dotnet publish $root/src/Wasm -c Release --nologo -v q
+$root/scripts/publish-wasm.zsh
 node --test $root/tests/wasm/

@@ -101,6 +101,83 @@ describe('a slow first load', () => {
   });
 });
 
+describe('refresh after the data changed underneath', () => {
+  it('shows tasks added elsewhere and keeps the list, the completed fold and the open details', async () => {
+    const { fake, home, store } = setup();
+    const kept = fake.seedTask(home.id, 'Water the plants');
+    fake.seedTask(home.id, 'Old news', { completedAt: '2026-01-02T00:00:00.000Z' });
+    await store.init(home.id);
+    await store.setCompletedExpanded(true);
+    await store.selectTask(kept.id);
+
+    fake.seedTask(home.id, 'Added on the phone'); // another device
+    fake.seedTask(home.id, 'Finished on the phone', { completedAt: '2026-01-03T00:00:00.000Z' });
+    await store.refresh();
+
+    const state = store.getState();
+    expect(titles(state.open).sort()).toEqual(['Added on the phone', 'Water the plants']);
+    expect(titles(state.completed.items)).toEqual(['Finished on the phone', 'Old news']);
+    expect(state.selectedListId).toBe(home.id);
+    expect(state.selectedTask?.id).toBe(kept.id);
+    expect(state.completed.expanded).toBe(true);
+  });
+
+  it('opens a list once the first lists arrive: the first by name, or the one the address asked for', async () => {
+    const first = createFakeApi();
+    const plain = createStore(first.api, { now: fixed });
+    await plain.init(null); // nothing there yet: the first sync has not finished
+    first.seedList('Work');
+    const home = first.seedList('Home');
+    await plain.refresh();
+    expect(plain.getState().selectedListId).toBe(home.id);
+
+    const second = createFakeApi();
+    const asked = createStore(second.api, { now: fixed });
+    const willBeWork = '00000000-0000-0000-0000-000000000002'; // the id the fake gives the second list it creates
+    await asked.init(willBeWork);
+    second.seedList('Home');
+    const work = second.seedList('Work');
+    second.seedTask(work.id, 'Water the plants');
+    await asked.refresh();
+    expect(work.id).toBe(willBeWork);
+    expect(asked.getState().selectedListId).toBe(work.id);
+    expect(titles(asked.getState().open)).toEqual(['Water the plants']);
+
+    const empty = createStore(createFakeApi().api, { now: fixed });
+    await empty.init(null);
+    await empty.refresh();
+    expect(empty.getState().selectedListId).toBeNull(); // still nothing to open
+  });
+
+  it('closes the details of a task deleted elsewhere, and moves off a list deleted elsewhere', async () => {
+    const { fake, home, work, store } = setup();
+    const task = fake.seedTask(home.id, 'Water the plants');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+
+    fake.removeTask(task.id);
+    await store.refresh();
+    expect(store.getState().selectedTask).toBeNull();
+
+    fake.removeList(home.id);
+    await store.refresh();
+    expect(store.getState().selectedListId).toBe(work.id);
+    expect(store.getState().lists.map((l) => l.name)).toEqual(['Work']);
+  });
+
+  it('does not close the details when the refresh only failed', async () => {
+    const { fake, home, store } = setup();
+    const task = fake.seedTask(home.id, 'Water the plants');
+    await store.init(home.id);
+    await store.selectTask(task.id);
+
+    fake.failNext('getSteps');
+    await store.refresh();
+
+    expect(store.getState().selectedTask?.id).toBe(task.id);
+  });
+});
+
 describe('a task added while its list is still loading', () => {
   it('is not wiped when the older answer for the list arrives afterwards', async () => {
     const { fake, home, store } = setup();

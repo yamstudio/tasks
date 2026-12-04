@@ -156,6 +156,22 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(world.server.rows()).toHaveLength(2);
     });
 
+    it('syncing now does not wait for a retry timer set while the network was down', async () => {
+      const world = createWorld(core);
+      const { phone } = await twoDevices(world);
+      listWithTask(phone);
+      world.server.faults.push('drop-request');
+      await phone.engine.syncNow();
+      expect(phone.scheduler.pending()).toBe(1); // a retry is waiting for its backoff
+      const requests = world.server.requests.length;
+
+      await phone.engine.syncNow(); // the network is back
+
+      expect(world.server.requests.length).toBe(requests + 1); // it went out at once
+      expect(phone.engine.getStatus()).toMatchObject({ pending: 0, problem: null });
+      expect(phone.scheduler.pending()).toBe(0); // and the stale retry timer is gone
+    });
+
     it('tells a server error from a refused request', async () => {
       const world = createWorld(core);
       const { phone } = await twoDevices(world);

@@ -2,15 +2,18 @@
   import { onMount } from 'svelte';
 
   import { app, store } from './lib/app.svelte';
+  import Diagnostics from './lib/components/Diagnostics.svelte';
   import ErrorBanner from './lib/components/ErrorBanner.svelte';
   import Icon from './lib/components/Icon.svelte';
   import ListHeader from './lib/components/ListHeader.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
   import TaskDetail from './lib/components/TaskDetail.svelte';
   import TaskList from './lib/components/TaskList.svelte';
-  import { hashForList, listIdFromHash } from './lib/route';
+  import UpdateBanner from './lib/components/UpdateBanner.svelte';
+  import { hashForList, isDiagnosticsHash, listIdFromHash } from './lib/route';
 
   let menuOpen = $state(false);
+  let page = $state<'lists' | 'diagnostics'>(isDiagnosticsHash(location.hash) ? 'diagnostics' : 'lists');
   let search = $state('');
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -24,12 +27,27 @@
   // Keep the address bar in step with the open list, so a reload or a bookmark lands in the same place.
   $effect(() => {
     const id = ui.selectedListId;
-    if (id !== null && listIdFromHash(location.hash) !== id) history.replaceState(null, '', hashForList(id));
+    if (page === 'lists' && id !== null && listIdFromHash(location.hash) !== id) {
+      history.replaceState(null, '', hashForList(id));
+    }
   });
 
   function onhashchange() {
+    if (isDiagnosticsHash(location.hash)) {
+      page = 'diagnostics';
+      return;
+    }
+    page = 'lists';
     const id = listIdFromHash(location.hash);
     if (id !== null && id !== ui.selectedListId) void store.selectList(id);
+  }
+
+  /** A list was picked in the sidebar: show lists (leaving the diagnostics page if it was open) and close the drawer. */
+  function showLists() {
+    menuOpen = false;
+    if (page === 'lists') return;
+    page = 'lists';
+    if (ui.selectedListId !== null) history.replaceState(null, '', hashForList(ui.selectedListId));
   }
 
   function onsearch(event: Event & { currentTarget: HTMLInputElement }) {
@@ -69,11 +87,13 @@
   {/if}
 
   <aside class="sidebar" class:open={menuOpen}>
-    <Sidebar onpick={() => (menuOpen = false)} />
+    <Sidebar onpick={showLists} onclose={() => (menuOpen = false)} />
   </aside>
 
   <main>
-    {#if ui.query === '' && currentList}
+    {#if page === 'diagnostics'}
+      <Diagnostics />
+    {:else if ui.query === '' && currentList}
       {#key currentList.id}
         <ListHeader
           list={currentList}
@@ -84,7 +104,14 @@
     {:else if ui.query !== ''}
       <h2 class="title">Search</h2>
     {/if}
-    <TaskList />
+    {#if page === 'lists'}
+      {#if ui.lists.length === 0 && app.sync !== null && app.sync.lastSyncedAt === null}
+        <p class="first-sync" role="status">
+          {app.sync.problem ? 'Waiting to reach the server for the first time…' : 'Getting your tasks…'}
+        </p>
+      {/if}
+      <TaskList />
+    {/if}
   </main>
 
   {#if ui.selectedTask}
@@ -97,6 +124,7 @@
 </div>
 
 <ErrorBanner message={ui.error} ondismiss={() => store.dismissError()} />
+<UpdateBanner />
 
 <style>
   .shell {
@@ -129,6 +157,11 @@
   }
   .menu {
     display: none;
+  }
+  .first-sync {
+    margin: 2rem 1rem;
+    color: var(--muted);
+    text-align: center;
   }
   .search {
     flex: 1;

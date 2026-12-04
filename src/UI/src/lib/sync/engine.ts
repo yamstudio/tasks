@@ -71,6 +71,8 @@ export interface Engine {
   subscribe(listener: () => void): () => void;
   /** Changes whenever anything the person can see changes. */
   getVersion(): number;
+  /** Changes only when a sync brought data the person did not make here, or refused something they did. */
+  getRemoteVersion(): number;
   getStatus(): SyncStatus;
   get(id: string): WireState | undefined;
   /** The entities of one kind that are not deleted, in no particular order. */
@@ -130,6 +132,7 @@ export function createEngine(options: EngineOptions): Engine {
   let cancelTimer: (() => void) | null = null;
   let running: Promise<void> | null = null;
   let version = 0;
+  let remoteVersion = 0;
   let status: SyncStatus | null = null;
   const listeners = new Set<() => void>();
 
@@ -335,6 +338,7 @@ export function createEngine(options: EngineOptions): Engine {
     }
     rebuild(touched, groupByEntity(outbox));
 
+    if (response.changes.length > 0 || refused.length > 0) remoteVersion++;
     meta = { ...meta, cursor: Math.max(meta.cursor, response.cursor), lastSyncedAt: now(), clock };
     persist({ states, outboxRemove: [...done], issuesAdd: refused, meta });
     changed();
@@ -376,6 +380,7 @@ export function createEngine(options: EngineOptions): Engine {
       return () => listeners.delete(listener);
     },
     getVersion: () => version,
+    getRemoteVersion: () => remoteVersion,
     getStatus,
     get: (id) => visible.get(id),
     all: (kind) => [...visible.values()].filter((s) => s.kind === kind && !s.deleted),

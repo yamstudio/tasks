@@ -1,5 +1,5 @@
 import type { Api } from './api';
-import { describeError } from './httpApi';
+import { describeError, isNotFound } from './httpApi';
 import { upsertSorted } from './taskOrder';
 import type {
   ListDto,
@@ -93,6 +93,8 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
   let tasksRev = 0;
   // Bumped by every change to the lists made here, so a list fetch that started earlier cannot overwrite it.
   let listsRev = 0;
+  // The list the address bar asked for. If it was not there yet (the first sync was still running), refresh picks it.
+  let preferred: string | null = null;
   // Edits to one task run one after another, so the last edit is the last the server sees.
   const chains = new Map<string, Promise<void>>();
 
@@ -258,6 +260,75 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     }
   }
 
+  /**
+   * Re-reads what is on screen after the data changed underneath (the sync brought changes from another device),
+   * keeping the selected list, the open details and the expanded completed fold. Nothing is cleared while it loads.
+   */
+  async function refresh() {
+    const token = view;
+    const rev = listsRev;
+    try {
+      const fetched = sortedByName(await api.getLists());
+      if (token !== view) return;
+      if (rev === listsRev) set({ lists: fetched, listsLoaded: true });
+      if (state.selectedListId === null && state.query === '') {
+        // Nothing was open because there was nothing to open yet: open the list the address bar asked for, or the first.
+        const pick = state.lists.find((l) => l.id === preferred) ?? state.lists[0];
+        if (pick) await selectList(pick.id);
+        return;
+      }
+      const listId = state.selectedListId;
+      if (listId !== null && !state.lists.some((l) => l.id === listId)) {
+        // The list was deleted elsewhere: move to another one rather than show a list that no longer exists.
+        const next = state.lists[0];
+        if (next) await selectList(next.id);
+        else
+          set({
+            selectedListId: null,
+            open: [],
+            completed: noCompleted(),
+            results: [],
+            selectedTask: null,
+            steps: [],
+          });
+        return;
+      }
+      if (state.query !== '') {
+        const found = await api.getTasks({ q: state.query, includeCompleted: true, limit: SEARCH_LIMIT });
+        if (token === view) set({ results: found.items });
+      } else if (listId !== null) {
+        const open = await loadSettled(token, () => api.getTasks({ listId, limit: OPEN_LIMIT }));
+        if (open) set({ open: open.items });
+        if (token === view && state.completed.loaded) {
+          const shown = Math.max(COMPLETED_PAGE, state.completed.items.length);
+          const done = await api.getTasks({ listId, completedOnly: true, limit: shown });
+          if (token === view)
+            set({ completed: { ...state.completed, items: done.items, hasMore: done.hasMore } });
+        }
+      }
+      await refreshSelected(token);
+    } catch (error) {
+      if (token === view) fail(error);
+    }
+  }
+
+  /** Brings the open details panel up to date: the task as the lists now show it, and its steps. */
+  async function refreshSelected(token: number) {
+    const shown = state.selectedTask;
+    if (!shown || token !== view) return;
+    const fresh = [...state.open, ...state.completed.items, ...state.results].find((t) => t.id === shown.id);
+    if (fresh) set({ selectedTask: fresh });
+    try {
+      const steps = await api.getSteps(shown.id);
+      if (token === view && state.selectedTask?.id === shown.id) set({ steps });
+    } catch (error) {
+      // Not found means the task was deleted elsewhere: close its details. Any other failure leaves the panel as it is.
+      if (isNotFound(error) && token === view && state.selectedTask?.id === shown.id) {
+        set({ selectedTask: null, steps: [] });
+      }
+    }
+  }
+
   return {
     getState: () => state,
 
@@ -271,6 +342,7 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     },
 
     async init(preferredListId: string | null = null) {
+      preferred = preferredListId;
       const rev = listsRev;
       const openBefore = state.selectedListId;
       try {
@@ -287,6 +359,8 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     },
 
     selectList,
+
+    refresh,
 
     async setQuery(text: string) {
       const query = text.trim();

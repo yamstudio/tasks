@@ -17,7 +17,7 @@ export function createFakeApi() {
   const holds = new Map<string, Promise<void>>();
   const calls: string[] = [];
   // Like the server: an edit to something missing, or to a task whose list is gone, is "not found".
-  const notFound = () => new Error('That item no longer exists.');
+  const notFound = () => Object.assign(new Error('That item no longer exists.'), { name: 'NotFoundError' });
   const liveTask = (taskId: string) => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task || !lists.some((l) => l.id === task.listId)) throw notFound();
@@ -120,6 +120,7 @@ export function createFakeApi() {
     },
     async getSteps(taskId) {
       await enter('getSteps');
+      liveTask(taskId);
       return steps.filter((s) => s.taskId === taskId).map((s) => ({ ...s }));
     },
     async createStep(taskId, title) {
@@ -176,6 +177,19 @@ export function createFakeApi() {
       };
       tasks.push(task);
       return task;
+    },
+    /** Removes things directly, as if another device had deleted them. */
+    removeTask(taskId: string) {
+      tasks.splice(
+        tasks.findIndex((t) => t.id === taskId),
+        1,
+      );
+    },
+    removeList(listId: string) {
+      lists.splice(
+        lists.findIndex((l) => l.id === listId),
+        1,
+      );
     },
     failNext(method: string, error: Error = new Error('boom')) {
       failures.set(method, error);

@@ -40,3 +40,6 @@ src/UI/src/lib/api/generated.ts
 # Playwright output (traces and screenshots can contain whatever the app showed)
 test-results/
 playwright-report/
+
+# The WebAssembly core, copied from its publish output by `npm run wasm`
+src/UI/public/core/

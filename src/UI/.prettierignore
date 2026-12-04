@@ -3,3 +3,4 @@ package-lock.json
 src/lib/api/generated.ts
 playwright-report
 test-results
+public/core
