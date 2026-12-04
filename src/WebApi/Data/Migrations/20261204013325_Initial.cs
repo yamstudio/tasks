@@ -126,8 +126,12 @@ namespace YamStudio.Theseus.WebApi.Data.Migrations
                 unique: true);
 
             // Seq cursors rely on each read being one consistent snapshot of committed rows (docs/sync.md).
-            // Azure SQL has this on by default; make it part of the schema so no environment can differ.
-            migrationBuilder.Sql("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON", suppressTransaction: true);
+            // Azure SQL has this on by default; make it part of the schema so no environment can differ. Only alter
+            // when it is off: ALTER DATABASE needs rights beyond db_ddladmin, which the production migration identity
+            // deliberately lacks (docs/identities.md), so on Azure SQL this must be a no-op.
+            migrationBuilder.Sql(
+                "IF EXISTS (SELECT 1 FROM sys.databases WHERE name = DB_NAME() AND is_read_committed_snapshot_on = 0) ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON",
+                suppressTransaction: true);
         }
 
         /// <inheritdoc />
