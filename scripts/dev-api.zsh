@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 # Runs the API locally (http://localhost:5247 by default) against the local dev database, after applying
-# migrations. The connection string comes from ~/.config/tasks/dev-db.env (never printed). Local databases only:
+# migrations. The connection string comes from the environment or ~/.config/tasks/dev-db.env (never printed). Local databases only:
 # the API itself refuses anything else outside production.
 #
 #   -d NAME   use another database on the same local server (created if missing), e.g. a scratch one for tests
@@ -29,14 +29,20 @@ local port=${opt_p[2]:-5247}
 if [[ -n $db && ! $db =~ '^[A-Za-z0-9_]+$' ]]; then print -u2 -- "database name may only use letters, digits and underscores"; exit 2; fi
 if (( $#opt_r )) && [[ -z $db ]]; then print -u2 -- "-r needs -d: the default database is never dropped"; exit 2; fi
 if [[ $port != <1-65535> ]]; then print -u2 -- "bad port: $port"; exit 2; fi
-if [[ ! -f $envfile ]]; then print -u2 -- "missing $envfile; run scripts/dev-db.zsh up first"; exit 1; fi
-
-set -a
-source $envfile
-set +a
-if (( ! $+TASKS_DB_CONNECTION )); then print -u2 -- "$envfile does not define TASKS_DB_CONNECTION"; exit 1; fi
+# TASKS_DB_CONNECTION already in the environment wins (CI sets it for a throwaway container); otherwise read the env file.
+if (( ! $+TASKS_DB_CONNECTION )); then
+  if [[ ! -f $envfile ]]; then print -u2 -- "missing $envfile; run scripts/dev-db.zsh up first"; exit 1; fi
+  set -a
+  source $envfile
+  set +a
+  if (( ! $+TASKS_DB_CONNECTION )); then print -u2 -- "$envfile does not define TASKS_DB_CONNECTION"; exit 1; fi
+fi
 if [[ -n $db ]]; then
-  export TASKS_DB_CONNECTION=${TASKS_DB_CONNECTION/Database=tasks/Database=$db}
+  if [[ $TASKS_DB_CONNECTION == *Database=* ]]; then
+    export TASKS_DB_CONNECTION=${TASKS_DB_CONNECTION/Database=tasks/Database=$db}
+  else
+    export TASKS_DB_CONNECTION="$TASKS_DB_CONNECTION;Database=$db"
+  fi
 fi
 
 if (( $#opt_n )); then
