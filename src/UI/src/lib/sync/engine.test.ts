@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Device, World } from './testSupport';
 import { cores } from './testCores';
+import { createMemoryStorage } from './storage';
 import { createWorld, flag, guid, id, nothing, settle, testCore, text } from './testSupport';
 import type { WireState } from './wire';
 
@@ -235,6 +236,23 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(reopened.engine.getStatus()).toMatchObject({ pending: 0, problem: null });
       expect(world.server.seqsSpent()).toBe(2);
       expect(reopened.deviceId).toBe(phone.deviceId); // same device after the restart
+    });
+
+    it('a list stored by the app before folders existed can be put in a folder', async () => {
+      const world = createWorld(core);
+      const { phone } = await twoDevices(world);
+      const FOLDER = guid('33333333', 1);
+      phone.engine.create('List', LIST, { Name: text('Errands') });
+      await phone.engine.syncNow();
+
+      // What the previous version left in the device's storage: the same list, but with no FolderId field at all.
+      const old = phone.storage.snapshot();
+      for (const state of old.states) delete state.fields.FolderId;
+      const reopened = await world.device('aaaaaaaa', { storage: createMemoryStorage(old) as never });
+
+      expect(reopened.engine.create('Folder', FOLDER, { Name: text('Home') }).ok).toBe(true);
+      expect(reopened.engine.patch('List', LIST, { FolderId: id(FOLDER) })).toEqual({ ok: true });
+      expect(reopened.engine.get(LIST)?.fields.FolderId).toEqual(id(FOLDER));
     });
 
     it('a folder and the list in it reach another device', async () => {
