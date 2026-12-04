@@ -120,7 +120,9 @@ test('a list can be filed under a folder, folded away, and survives its folder b
   await createList(page, list);
   await addTask(page, 'Sweep the porch');
 
-  await page.getByLabel('Folder', { exact: true }).selectOption({ label: folder });
+  await page.getByRole('button', { name: `More actions for list ${list}` }).click();
+  await page.getByRole('menuitem', { name: 'Move to folder' }).click();
+  await page.getByRole('menuitemradio', { name: folder }).click();
   await expect
     .poll(async () => {
       const lists = (await (await page.request.get('/api/lists')).json()) as {
@@ -146,7 +148,8 @@ test('a list can be filed under a folder, folded away, and survives its folder b
   await nav.getByRole('button', { name: folder, exact: true }).click();
   await expect(nav.getByRole('button', { name: list })).toBeVisible();
 
-  await nav.getByRole('button', { name: `Delete folder ${folder}` }).click();
+  await page.getByRole('button', { name: `More actions for folder ${folder}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   await nav.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(nav.getByRole('button', { name: folder, exact: true })).toHaveCount(0);
   await expect(nav.getByRole('button', { name: list })).toBeVisible(); // the list is kept, outside any folder
@@ -203,4 +206,97 @@ test('@phone a swipe right from the left edge opens the lists drawer, and other 
   await swipe(page, [10, 300], [50, 304], [120, 308]);
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('navigation', { name: 'Lists' })).toBeVisible();
+});
+
+test('@phone taps do not zoom or select: no double-tap zoom, no small fields, controls are not selectable', async ({
+  page,
+}) => {
+  await createList(page, unique('Garden'));
+  await addTask(page, 'Prune the roses');
+  await taskButton(page, 'Prune the roses').click();
+  await expect(page.getByRole('region', { name: 'Task details' })).toBeVisible();
+
+  const facts = await page.evaluate(() => {
+    const size = (e: Element) => parseFloat(getComputedStyle(e).fontSize);
+    const fields = [...document.querySelectorAll('input, textarea, select')].filter(
+      (e) => (e as HTMLElement).offsetParent !== null,
+    );
+    const row = document.querySelector('.row button, .task button') ?? document.querySelector('main button');
+    return {
+      touchAction: getComputedStyle(document.body).touchAction,
+      smallestField: Math.min(...fields.map(size)),
+      fieldCount: fields.length,
+      buttonSelect: row ? getComputedStyle(row).userSelect : 'no button found',
+      notesSelect: getComputedStyle(document.querySelector('textarea')!).userSelect,
+    };
+  });
+
+  expect(facts.fieldCount).toBeGreaterThan(3); // the details panel, the add-task box and the search box
+  expect(facts.touchAction).toBe('manipulation');
+  expect(facts.smallestField).toBeGreaterThanOrEqual(16); // iOS zooms into anything smaller
+  expect(facts.buttonSelect).toBe('none');
+  expect(facts.notesSelect).toBe('text'); // notes can still be selected and copied
+});
+
+test('folders start folded, except the one holding the open list, and the "more" menus work from the keyboard', async ({
+  page,
+}) => {
+  const folder = unique('Archive');
+  const inside = unique('Old');
+  const outside = unique('Current');
+  await createFolder(page, folder);
+  await createList(page, inside);
+  await page.getByRole('button', { name: `More actions for list ${inside}` }).click();
+  await page.getByRole('menuitem', { name: 'Move to folder' }).click();
+  await page.getByRole('menuitemradio', { name: folder }).click();
+  await createList(page, outside); // the open list is now one outside the folder
+
+  await page.reload();
+  await openLists(page);
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+  await expect(nav.getByRole('button', { name: folder, exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(nav.getByRole('button', { name: inside })).toHaveCount(0); // folded away by default
+  await nav.getByRole('button', { name: folder, exact: true }).click();
+  await expect(nav.getByRole('button', { name: inside })).toBeVisible();
+  await nav.getByRole('button', { name: inside }).click(); // opening a list inside keeps its folder open
+  await openLists(page);
+  await expect(nav.getByRole('button', { name: folder, exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+
+  // The menu: Escape closes it and hands focus back; arrows move between items; Rename edits in place.
+  const more = page.getByRole('button', { name: `More actions for list ${inside}` });
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: 'Move to folder' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(more).toBeFocused();
+
+  const renamed = unique('Renamed');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.getByLabel('List name', { exact: true }).fill(renamed);
+  await page.getByLabel('List name', { exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { name: renamed, level: 2 })).toBeVisible();
+});
+
+test('@phone the folder menu opens inside the screen from the drawer', async ({ page }) => {
+  const folder = unique('Trips');
+  await createFolder(page, folder);
+  await page.getByRole('button', { name: `More actions for folder ${folder}` }).click();
+
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width); // not cut off by the screen edge
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await expect(page.getByLabel('Folder name', { exact: true })).toBeFocused(); // and Rename goes straight to editing
 });
