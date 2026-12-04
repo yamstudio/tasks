@@ -39,7 +39,7 @@ Examples in this repository are invented. Never put real task content in any fil
                                           plain-text backup (private)
 ```
 
-The **core library** (C#, no I/O) holds the domain rules: applying operations, merging, clocks, validation. The server references it directly; the browser runs it compiled to WebAssembly. If the WASM spike (section 12) fails, the core is reimplemented in TypeScript against shared test vectors.
+The **core library** (C#, no I/O) holds the domain rules: applying operations, merging, clocks, validation. The server references it directly; the browser runs it compiled to WebAssembly with NetWasm (`src/Wasm`). Shared test vectors (`tests/vectors`) run against both the C# core and the WebAssembly build; if NetWasm ever fails on a real phone or is abandoned, the core is reimplemented in TypeScript against the same vectors.
 
 ## 4. Stack
 
@@ -48,7 +48,7 @@ The **core library** (C#, no I/O) holds the domain rules: applying operations, m
 | Server | ASP.NET Core (current LTS or newer), EF Core | Known quantity; one controller or endpoint group per entity. |
 | Database | Azure SQL, Basic tier to start | Throwaway SQL Server container (Podman) for development, guarded so tools refuse non-local databases. |
 | UI | React + TypeScript + Vite, installable PWA | TanStack Query is not used for synced data (the replica is the store); see `sync.md`. |
-| Sync core | C# class library, WASM in the browser | **Proposed**, pending the spike. |
+| Sync core | C# class library, WASM in the browser | **Decided**: NetWasm, accepted risk (pre-1.0). Fallback: TypeScript port. |
 | Local storage | IndexedDB (via a small wrapper) | Replica, outbox, metadata. |
 | Auth | Entra sign-in restricted to the owner's personal Microsoft account | CLI later uses a revocable personal token stored outside the repo. |
 | Hosting | Azure App Service plus Azure SQL | Infrastructure as code with Terraform, in two layers (`infra/identity/` applied by the owner from a laptop; `infra/` applied by CI after approval). **Open:** App Service tier. |

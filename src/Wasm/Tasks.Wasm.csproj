@@ -1,0 +1,19 @@
+<Project Sdk="NetWasm.Sdk/0.16.0">
+  <PropertyGroup>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page;node</NetWasmJavaScriptHosts>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <AssemblyName>TasksCore</AssemblyName>
+    <RootNamespace>Tasks.Wasm</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The netwasm target framework is separate from net10.0, so Core's sources are compiled in directly. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- CA1305 fires on Enum.ToString() only under this target framework; enum names are not culture-dependent. -->
+    <NoWarn>$(NoWarn);CA1305</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\Core\**\*.cs" Exclude="..\Core\obj\**;..\Core\bin\**" LinkBase="Core" />
+  </ItemGroup>
+</Project>

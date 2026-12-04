@@ -1,0 +1,709 @@
+{
+  "about": "Invented operations. Expected results are produced by the C# core (UPDATE_VECTORS=1) and checked against both the C# core and the WebAssembly build.",
+  "vectors": [
+    {
+      "name": "create trims the title",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000001",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "  Water the plants  "
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "later set wins over earlier set, in any arrival order",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000002",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000003",
+          "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+          "clock": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Title",
+          "value": {
+            "t": "text",
+            "v": "Newest"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000004",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Title",
+          "value": {
+            "t": "text",
+            "v": "Older"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Unchanged/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Newest"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+            "_life": "0000000003000:000000:bbbbbbbb000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "same clock tie is broken by device id",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000005",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000006",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Starred",
+          "value": {
+            "t": "flag",
+            "v": true
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000007",
+          "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+          "clock": "0000000002000:000000:bbbbbbbb000000000000000000000002",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Starred",
+          "value": {
+            "t": "flag",
+            "v": false
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:02.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Starred": "0000000002000:000000:bbbbbbbb000000000000000000000002",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000002000:000000:bbbbbbbb000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "duplicate op changes nothing",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000008",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000008",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Unchanged/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete then later edit revives",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000009",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000010",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Delete",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001"
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000011",
+          "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+          "clock": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Title",
+          "value": {
+            "t": "text",
+            "v": "Back"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Back"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+            "_life": "0000000003000:000000:bbbbbbbb000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete then earlier edit does not revive",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000012",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000013",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Delete",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001"
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000014",
+          "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+          "clock": "0000000002000:000000:bbbbbbbb000000000000000000000002",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Title",
+          "value": {
+            "t": "text",
+            "v": "Earlier"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": true,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Earlier"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000002000:000000:bbbbbbbb000000000000000000000002",
+            "_life": "0000000003000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "due date set and cleared",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000015",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000016",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "DueDate",
+          "value": {
+            "t": "date",
+            "v": "2027-03-09"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000017",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "DueDate",
+          "value": {
+            "t": "null"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-000000000001",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "DueDate": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000003000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "edit before create is rejected as unknown entity",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000018",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "field": "Title",
+          "value": {
+            "t": "text",
+            "v": "Orphan"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Rejected/UnknownEntity"
+        ],
+        "state": null
+      }
+    },
+    {
+      "name": "empty title is rejected",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000019",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "   "
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Rejected/InvalidValue"
+        ],
+        "state": null
+      }
+    },
+    {
+      "name": "clock far in the future is rejected",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000020",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0999999999999:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-000000000001",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-000000000001"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Water the plants"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Rejected/ClockFromFuture"
+        ],
+        "state": null
+      }
+    }
+  ]
+}
