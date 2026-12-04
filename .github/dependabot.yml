@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Keeps pinned GitHub Actions current. NuGet, npm and Terraform versions are bumped by hand on purpose (newest that
+  # works; infra changes are approval-gated).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
