@@ -1,10 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import type { Core } from './core';
+import { createEngine } from './engine';
 import type { Device, World } from './testSupport';
 import { cores } from './testCores';
 import { createMemoryStorage } from './storage';
-import { createWorld, flag, guid, id, nothing, settle, testCore, text } from './testSupport';
+import {
+  createFakeServer,
+  createScheduler,
+  createWorld,
+  flag,
+  guid,
+  id,
+  nothing,
+  settle,
+  testCore,
+  text,
+} from './testSupport';
 import type { WireState } from './wire';
 
 const LIST = guid('11111111', 1);
@@ -159,6 +172,86 @@ describe.each(cores)('sync engine (%s)', (_name, core) => {
       expect(phone.engine.getStatus()).toMatchObject({ pending: 0, problem: null });
       expect(world.server.seqsSpent()).toBe(2); // and applied nothing twice
       expect(world.server.rows()).toHaveLength(2);
+    });
+
+    it('a core that throws while the answer is taken in loses nothing, and the next try succeeds', async () => {
+      const time = 1_800_000_000_000;
+      const server = createFakeServer(core, () => time);
+      const scheduler = createScheduler();
+      let broken = false;
+      const open = async (prefix: string, engineCore: Core, scheduleWith = createScheduler().schedule) => {
+        let n = 0;
+        const engine = createEngine({
+          core: engineCore,
+          storage: createMemoryStorage(),
+          transport: server.transport,
+          now: () => time,
+          newId: () => guid(prefix, ++n),
+          schedule: scheduleWith,
+        });
+        await engine.start();
+        return engine;
+      };
+      const phone = await open(
+        'cccccccc',
+        {
+          ...core,
+          apply: (state, op, now) => {
+            if (broken) throw new Error('The core failed.');
+            return core.apply(state, op, now);
+          },
+        },
+        scheduler.schedule,
+      );
+      const desktop = await open('eeeeeeee', core);
+      phone.create('List', LIST, { Name: text('Errands') });
+      await phone.syncNow();
+      await desktop.syncNow();
+      desktop.patch('List', LIST, { Name: text('From the desktop') });
+      await desktop.syncNow();
+
+      // An edit made while a request is out is replayed on top of the answer (which carries the desktop's change),
+      // and replaying runs the core.
+      phone.patch('List', LIST, { Name: text('From the phone') });
+      const release = server.hold();
+      const syncing = phone.syncNow();
+      await settle();
+      phone.patch('List', LIST, { Name: text('From the phone, again') });
+      broken = true;
+      release();
+      await syncing; // must not reject: the failure is a problem to retry, not a crash
+      expect(phone.getStatus()).toMatchObject({ pending: 2, problem: { message: 'The core failed.' } });
+      expect(phone.get(LIST)?.fields.Name).toEqual(text('From the phone, again')); // still on screen
+
+      broken = false;
+      await scheduler.flush();
+      expect(phone.getStatus()).toMatchObject({ pending: 0, problem: null });
+      await desktop.syncNow();
+      expect(fieldsOf(desktop.get(LIST))).toEqual(fieldsOf(phone.get(LIST))); // both agree
+      expect(server.rows()).toHaveLength(1);
+    });
+
+    it('a server that keeps saying "more" without moving the cursor cannot make the app spin', async () => {
+      let requests = 0;
+      const engine = createEngine({
+        core,
+        storage: createMemoryStorage(),
+        transport: {
+          sync: async () => {
+            requests++;
+            return { schemaVersion: 3, results: [], changes: [], cursor: 0, hasMore: true };
+          },
+        },
+        now: () => 1_800_000_000_000,
+        newId: () => guid('dddddddd', 1),
+        schedule: createScheduler().schedule,
+      });
+      await engine.start();
+
+      await engine.syncNow();
+
+      expect(requests).toBe(1);
+      expect(engine.getStatus().problem).not.toBeNull();
     });
 
     it('a dropped request keeps every operation and backs off between retries', async () => {

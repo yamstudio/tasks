@@ -290,7 +290,19 @@ export function createEngine(options: EngineOptions): Engine {
           fail(error);
           return;
         }
-        if (!accept(batch, response)) return;
+        const cursorBefore = meta.cursor;
+        try {
+          if (!accept(batch, response)) return;
+        } catch (error) {
+          // Whatever went wrong taking the answer in (a core that threw, a malformed answer): nothing was stored, so
+          // the same operations go out again, the server recognises them, and the answer is taken in once more.
+          fail(error);
+          return;
+        }
+        if (response.hasMore && meta.cursor <= cursorBefore) {
+          fail(new Error('The server has more changes but did not move the cursor.'));
+          return;
+        }
         failures = 0;
         problem = null;
         if (!response.hasMore && outbox.length === 0) return;
@@ -327,8 +339,7 @@ export function createEngine(options: EngineOptions): Engine {
       if (result?.status === 'Rejected')
         refused.push({ op, reason: result.reason, detail: result.detail, at: now() });
     });
-    outbox = outbox.filter((op) => !done.has(op.opId));
-    issues.push(...refused);
+    const remaining = outbox.filter((op) => !done.has(op.opId));
 
     // Store what the server sent, then rebuild what is visible for it and for every entity a refusal touched.
     let clock = meta.clock;
@@ -340,8 +351,11 @@ export function createEngine(options: EngineOptions): Engine {
       touched.add(state.id);
       for (const seen of Object.values(state.clocks)) if (seen > clock) clock = seen;
     }
-    rebuild(touched, groupByEntity(outbox));
+    rebuild(touched, groupByEntity(remaining));
 
+    // Only now that nothing can throw any more: take the operations out of the outbox and keep the refusals.
+    outbox = remaining;
+    issues.push(...refused);
     if (response.changes.length > 0 || refused.length > 0) remoteVersion++;
     meta = { ...meta, cursor: Math.max(meta.cursor, response.cursor), lastSyncedAt: now(), clock };
     persist({ states, outboxRemove: [...done], issuesAdd: refused, meta });

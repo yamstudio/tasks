@@ -244,6 +244,29 @@ describe.each(subjects)('the Api contract (%s)', (_name, make) => {
     expect((await api.getTasks({ listId: list.id })).items).toEqual([]);
   });
 
+  it('deleting something that is already gone leaves everything else alone', async () => {
+    const { api, list } = await withList();
+    const other = await api.createList('Other list');
+    const folder = await api.createFolder('Home');
+    const keep = await api.createFolder('Away');
+    const task = await api.createTask({ listId: list.id, title: 'Water the plants' });
+    const kept = await api.createTask({ listId: list.id, title: 'Feed the cat' });
+    const step = await api.createStep(kept.id, 'Open the tin');
+
+    await api.deleteTask(task.id);
+    await api.deleteTask(task.id);
+    await api.deleteList(other.id);
+    await api.deleteList(other.id);
+    await api.deleteFolder(folder.id);
+    await api.deleteFolder(folder.id);
+    await api.deleteStep(step.id);
+    await api.deleteStep(step.id);
+
+    expect((await api.getTasks({ listId: list.id })).items.map((t) => t.id)).toEqual([kept.id]);
+    expect((await api.getLists()).map((l) => l.id)).toEqual([list.id]);
+    expect((await api.getFolders()).map((f) => f.id)).toEqual([keep.id]);
+  });
+
   it('keeps steps in the order they were added, and edits and deletes them', async () => {
     const { api, list, tick } = await withList();
     const task = await api.createTask({ listId: list.id, title: 'Water the plants' });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, store } from '../app.svelte';
   import { localIsoDate } from '../data/dates';
+  import { watchToday } from '../dayClock';
   import type { TaskDto } from '../data/types';
   import AddTask from './AddTask.svelte';
   import Icon from './Icon.svelte';
@@ -8,7 +9,9 @@
 
   const ui = $derived(app.state);
   const searching = $derived(ui.query !== '');
-  const today = localIsoDate();
+  // The day can change while the app stays open: follow it, so overdue and today labels do not go stale.
+  let today = $state(localIsoDate());
+  $effect(() => watchToday((day) => (today = day)));
   const listNames = $derived(new Map(ui.lists.map((l) => [l.id, l.name])));
   const selectedId = $derived(ui.selectedTask?.id);
 </script>

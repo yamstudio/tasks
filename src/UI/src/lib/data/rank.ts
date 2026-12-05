@@ -11,21 +11,29 @@ const BASE = DIGITS.length;
 /** Keys longer than this are rebuilt for the whole group instead of growing further (the Core's limit is 64). */
 const MAX_KEY = 24;
 
+/** How many digits `rankBetween` tries before it gives up (the Core's limit on a whole key is 64). */
+const MAX_SEARCH = 64;
+
 const digit = (key: string, i: number) => (i < key.length ? DIGITS.indexOf(key[i]!) : 0);
 
-/** A key strictly between `low` (null: the start) and `high` (null: the end). Needs `low < high`. */
+/**
+ * A key strictly between `low` (null: the start) and `high` (null: the end). Needs `low < high`, and throws if there is
+ * no room (a `high` that is only zeros after `low`, such as '0', has no key below it): keys from the wire are not
+ * trusted to be canonical, so callers fall back to re-keying the group (`planPlace` does).
+ */
 export function rankBetween(low: string | null, high: string | null): string {
   const a = low ?? '';
   if (high !== null && a >= high) throw new Error('rankBetween needs low < high.');
   let out = '';
   let bounded = high !== null;
-  for (let i = 0; ; i++) {
+  for (let i = 0; i <= MAX_SEARCH; i++) {
     const lo = digit(a, i);
     const hi = bounded ? digit(high!, i) : BASE;
     if (hi - lo > 1) return out + DIGITS[(lo + hi) >> 1];
     out += DIGITS[lo];
     if (hi > lo) bounded = false; // already below `high`; only `low` constrains the rest
   }
+  throw new Error('There is no key between these two.');
 }
 
 /** `count` increasing keys, well spaced, for placing a whole group at once. */
@@ -91,8 +99,12 @@ export function planPlace(group: Ranked[], moving: Ranked, index: number): RankC
   const after = order[to + 1]?.rank;
   const neighboursKeyed = (to === 0 || before != null) && (to === order.length - 1 || after != null);
   if (neighboursKeyed) {
-    const rank = rankBetween(before ?? null, after ?? null);
-    if (rank.length <= MAX_KEY) return [{ id: moving.id, rank }];
+    try {
+      const rank = rankBetween(before ?? null, after ?? null);
+      if (rank.length <= MAX_KEY) return [{ id: moving.id, rank }];
+    } catch {
+      // Two neighbours with the same key (two devices placed at once) or no room between them: re-key the group.
+    }
   }
   const fresh = spreadRanks(order.length);
   return order.map((x, i) => ({ id: x.id, rank: fresh[i]! })).filter((c, i) => order[i]!.rank !== c.rank);
