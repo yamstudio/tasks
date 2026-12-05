@@ -102,7 +102,7 @@ locals {
   scopes = merge(
     {
       web_resource_group = data.azurerm_resource_group.web.id
-      tfstate_container  = azurerm_storage_container.tfstate.resource_manager_id
+      tfstate_container  = azurerm_storage_container.tfstate.id
       signin_identity    = azurerm_user_assigned_identity.signin.id
     },
     var.app_layer_applied ? {
