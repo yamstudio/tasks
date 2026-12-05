@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   import { app, store } from './lib/app.svelte';
   import Diagnostics from './lib/components/Diagnostics.svelte';
@@ -20,6 +20,60 @@
 
   const ui = $derived(app.state);
   const currentList = $derived(ui.lists.find((l) => l.id === ui.selectedListId));
+
+  // On the phone the lists are a drawer and the task details cover the screen. While one of them is up, everything
+  // behind it is `inert` (not focusable, not read out), and a closed drawer is inert too, so Tab cannot walk into it.
+  const PHONE = '(max-width: 52rem)';
+  let phone = $state(matchMedia(PHONE).matches);
+  $effect(() => {
+    const query = matchMedia(PHONE);
+    const update = () => (phone = query.matches);
+    query.addEventListener('change', update);
+    update();
+    return () => query.removeEventListener('change', update);
+  });
+  const drawerUp = $derived(phone && menuOpen);
+  const detailUp = $derived(phone && ui.selectedTask !== null);
+
+  let menuButton: HTMLButtonElement | undefined = $state();
+  let sidebar: HTMLElement | undefined = $state();
+  let detailPane: HTMLElement | undefined = $state();
+
+  // Focus follows the overlays: into the drawer when it opens, and back to the button that opened it when it closes.
+  let drawerWasUp = false;
+  $effect(() => {
+    const up = drawerUp;
+    if (up === drawerWasUp) return;
+    drawerWasUp = up;
+    void tick().then(() => {
+      if (up) {
+        sidebar?.querySelector<HTMLElement>('button.list[aria-current="true"], button, input')?.focus();
+      } else if (
+        !document.activeElement ||
+        document.activeElement === document.body ||
+        sidebar?.contains(document.activeElement)
+      ) {
+        menuButton?.focus();
+      }
+    });
+  });
+
+  // The same for the details: focus the way out when they open, and return to the task that was opened when they close.
+  let detailOpener: Element | null = null;
+  let detailWasUp = false;
+  $effect(() => {
+    const up = detailUp;
+    if (up === detailWasUp) return;
+    detailWasUp = up;
+    if (up) detailOpener = document.activeElement;
+    void tick().then(() => {
+      if (up) {
+        detailPane?.querySelector<HTMLElement>('button.back')?.focus();
+      } else if (detailOpener?.isConnected) {
+        (detailOpener as HTMLElement).focus();
+      }
+    });
+  });
 
   onMount(() => {
     void store.init(listIdFromHash(location.hash));
@@ -70,6 +124,17 @@
     if (touch && edgeSwipe.move(touch.clientX, touch.clientY)) menuOpen = true;
   }
 
+  /** Escape closes whatever covers the screen on the phone (a menu or a field that holds text takes the key first). */
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(':popover-open')) return;
+    // A field that holds text keeps Escape for itself (a rename cancels); an empty one has nothing to cancel.
+    const field = event.target;
+    if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value !== '')
+      return;
+    if (detailUp) store.selectTask(null);
+    else if (drawerUp) menuOpen = false;
+  }
+
   function onsearch(event: Event & { currentTarget: HTMLInputElement }) {
     search = event.currentTarget.value;
     clearTimeout(searchTimer);
@@ -79,6 +144,7 @@
 
 <svelte:window
   {onhashchange}
+  {onkeydown}
   {ontouchstart}
   {ontouchmove}
   ontouchend={edgeSwipe.end}
@@ -86,9 +152,10 @@
 />
 
 <div class="shell" class:has-detail={ui.selectedTask !== null}>
-  <header class="topbar">
+  <header class="topbar" inert={detailUp}>
     <button
       type="button"
+      bind:this={menuButton}
       class="icon menu"
       aria-label="Lists"
       aria-expanded={menuOpen}
@@ -112,11 +179,11 @@
     <button type="button" class="scrim" aria-label="Close lists" onclick={() => (menuOpen = false)}></button>
   {/if}
 
-  <aside class="sidebar" class:open={menuOpen}>
+  <aside class="sidebar" class:open={menuOpen} bind:this={sidebar} inert={phone && !menuOpen}>
     <Sidebar onpick={showLists} onclose={() => (menuOpen = false)} />
   </aside>
 
-  <main>
+  <main inert={drawerUp || detailUp}>
     {#if page === 'diagnostics'}
       <Diagnostics />
     {:else if ui.query === '' && currentList}
@@ -145,7 +212,13 @@
   </main>
 
   {#if ui.selectedTask}
-    <aside class="detail-pane">
+    <aside
+      class="detail-pane"
+      bind:this={detailPane}
+      role={phone ? 'dialog' : undefined}
+      aria-modal={phone ? 'true' : undefined}
+      aria-label={phone ? 'Task details' : undefined}
+    >
       {#key ui.selectedTask.id}
         <TaskDetail task={ui.selectedTask} />
       {/key}

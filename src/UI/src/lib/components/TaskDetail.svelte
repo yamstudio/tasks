@@ -107,6 +107,7 @@
         type="text"
         placeholder="Add a step"
         aria-label="New step title"
+        enterkeyhint="done"
         maxlength="500"
         bind:value={newStep}
       />
@@ -190,7 +191,6 @@
     background: transparent;
     font-size: 1.2rem;
     font-weight: 700;
-    outline: none;
   }
   .title.done {
     color: var(--muted);
@@ -201,11 +201,20 @@
     flex: none;
     width: 1.55rem;
     height: 1.55rem;
-    border: 2px solid var(--muted);
+    border: 2px solid var(--faint);
     border-radius: 50%;
     display: grid;
     place-content: center;
     cursor: pointer;
+  }
+  /* The circle is small; the touch target around it is not (about 2.8rem square, 44px or more). */
+  .check {
+    position: relative;
+  }
+  .check::before {
+    content: '';
+    position: absolute;
+    inset: -0.7rem;
   }
   .check.small {
     width: 1.25rem;
@@ -220,7 +229,7 @@
     width: 0.35rem;
     height: 0.65rem;
     margin-top: -0.1rem;
-    border: solid white;
+    border: solid var(--on-accent);
     border-width: 0 2.5px 2.5px 0;
     transform: rotate(45deg);
   }
@@ -260,7 +269,6 @@
     padding: 0.7rem 0;
     border: 0;
     background: transparent;
-    outline: none;
   }
   .due {
     display: flex;
@@ -278,7 +286,6 @@
     background: transparent;
     font: inherit;
     text-align: right;
-    outline: none;
   }
   textarea {
     width: 100%;
@@ -286,7 +293,6 @@
     border: 0;
     background: transparent;
     resize: vertical;
-    outline: none;
   }
   .star.on {
     color: var(--accent);
