@@ -120,7 +120,7 @@
       {trail[trail.length - 1]!.label}
     </button>
   {/if}
-  {#each shown as item (item.label)}
+  {#each shown as item, index (index)}
     <button
       type="button"
       role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}

@@ -167,17 +167,27 @@ public static class SyncEndpoint
 
     private static async Task<(List<SyncChange> Changes, long Cursor, bool HasMore)> PullAsync(TasksDbContext db, long cursor, CancellationToken ct)
     {
+        // The four tables are read with four statements, and each statement sees whatever has been committed by then. A
+        // write that commits between two of them could hand the device a change with a later Seq while an earlier Seq
+        // is not visible yet, and the cursor would then step over the earlier one for good. So first read the newest
+        // Seq: writers are serialised and Seq order is commit order, so everything up to it is committed and visible to
+        // every statement that follows, and nothing above it is read at all.
+        var high = await db.Meta.AsNoTracking().Select(m => m.Seq).SingleAsync(ct);
+
         var rows = new List<SyncEntity>();
-        rows.AddRange(await db.Folders.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
-        rows.AddRange(await db.Lists.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
-        rows.AddRange(await db.Tasks.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
-        rows.AddRange(await db.Steps.AsNoTracking().Where(x => x.Seq > cursor).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
+        rows.AddRange(await db.Folders.AsNoTracking().Where(x => x.Seq > cursor && x.Seq <= high).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
+        rows.AddRange(await db.Lists.AsNoTracking().Where(x => x.Seq > cursor && x.Seq <= high).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
+        rows.AddRange(await db.Tasks.AsNoTracking().Where(x => x.Seq > cursor && x.Seq <= high).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
+        rows.AddRange(await db.Steps.AsNoTracking().Where(x => x.Seq > cursor && x.Seq <= high).OrderBy(x => x.Seq).Take(PageSize + 1).ToListAsync(ct));
         var page = rows.OrderBy(r => r.Seq).Take(PageSize + 1).ToList();
         var hasMore = page.Count > PageSize;
         page = page.Take(PageSize).ToList();
 
         var changes = page.Select(r => new SyncChange(r.Seq, StateJson(RowMapper.ToState(r)))).ToList();
-        return (changes, page.Count == 0 ? cursor : page[^1].Seq, hasMore);
+
+        // A full page ends at its last change; otherwise the device has everything up to `high` (and a cursor that was
+        // already beyond it, which a client should never send, is not moved back).
+        return (changes, hasMore ? page[^1].Seq : Math.Max(cursor, high), hasMore);
     }
 
     private static JsonElement StateJson(EntityState state)

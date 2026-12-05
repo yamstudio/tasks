@@ -4,9 +4,12 @@ using System.Text;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using YamStudio.Theseus.Core.Sync;
 using YamStudio.Theseus.WebApi.Api;
+using YamStudio.Theseus.WebApi.Data;
 using YamStudio.Theseus.WebApi.Tests.Data;
 
 namespace YamStudio.Theseus.WebApi.Tests.Api;
@@ -332,6 +335,29 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
 
         Assert.True(pages >= 2);
         Assert.True(seen.Count >= SyncEndpoint.MaxOps + 100); // the list, 499 + 100 tasks, and whatever other tests left behind
+    }
+
+    [Fact]
+    public async Task The_cursor_of_a_complete_pull_is_the_newest_committed_seq_and_never_moves_back()
+    {
+        await SyncAsync(Phone, CreateList(Phone, Guid.NewGuid(), "Errands", 1000));
+        long newest;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TasksDbContext>();
+            newest = await db.Meta.AsNoTracking().Select(m => m.Seq).SingleAsync(Ct);
+        }
+
+        var caughtUp = await SyncFromAsync(Desktop, 0);
+        while (caughtUp.GetProperty("hasMore").GetBoolean())
+        {
+            caughtUp = await SyncFromAsync(Desktop, caughtUp.GetProperty("cursor").GetInt64());
+        }
+
+        Assert.Equal(newest, caughtUp.GetProperty("cursor").GetInt64());
+        var ahead = await SyncFromAsync(Desktop, newest + 1000); // a cursor from the future is left where it is
+        Assert.Empty(ahead.GetProperty("changes").EnumerateArray());
+        Assert.Equal(newest + 1000, ahead.GetProperty("cursor").GetInt64());
     }
 
     [Fact]
