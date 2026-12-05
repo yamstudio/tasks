@@ -79,7 +79,7 @@ Two steps, so the application code never touches the raw export.
 - `-n` dry run: reports what would be created, updated and skipped, writes nothing.
 - Refuses a non-local database (`DatabaseGuard`) unless the owner passes `--allow-remote`; the production run is a deliberate, owner-initiated step. It also refuses a database with pending migrations.
 - After writing it re-reads the database and compares every imported row with what the file maps to. It prints counts and positions only, never task content.
-- Tests (`tests/WebApi.Tests/Import`) use invented data and a real SQL Server: mapping rules, idempotency, update rules, all-or-nothing, ids that differ only by case, and the verification itself.
+- Tests (`tests/WebApi.Tests/Import`) use invented data and a real Postgres: mapping rules, idempotency, update rules, all-or-nothing, ids that differ only by case, and the verification itself.
 
 ## 7. What the first export showed (2026-12-03, general terms only)
 

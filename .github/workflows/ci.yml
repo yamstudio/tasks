@@ -69,20 +69,20 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - name: Start SQL Server (local to the runner, throwaway password)
+      - name: Start Postgres (local to the runner, throwaway password)
         run: |
-          pw="$(openssl rand -hex 16)Aa1"
+          pw="$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
-          docker run -d --name sql -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" \
-            mcr.microsoft.com/mssql/server:2022-latest
-          echo "TASKS_DB_CONNECTION=Server=127.0.0.1,1433;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          docker run -d --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$pw" postgres:17
+          echo "PGPASSWORD=$pw" >> "$GITHUB_ENV" # Npgsql reads it, so the connection string has no password
+          echo "TASKS_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres" >> "$GITHUB_ENV"
           for i in $(seq 1 60); do
-            if docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$pw" -Q "SELECT 1" >/dev/null 2>&1; then
+            if docker exec pg psql -h 127.0.0.1 -U postgres -c "SELECT 1" >/dev/null 2>&1; then
               exit 0
             fi
             sleep 2
           done
-          docker logs sql
+          docker logs pg
           exit 1
       - name: Restore
         run: dotnet restore
@@ -131,20 +131,20 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - name: Start SQL Server (local to the runner, throwaway password)
+      - name: Start Postgres (local to the runner, throwaway password)
         run: |
-          pw="$(openssl rand -hex 16)Aa1"
+          pw="$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
-          docker run -d --name sql -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" \
-            mcr.microsoft.com/mssql/server:2022-latest
-          echo "TASKS_DB_CONNECTION=Server=127.0.0.1,1433;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          docker run -d --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$pw" postgres:17
+          echo "PGPASSWORD=$pw" >> "$GITHUB_ENV" # Npgsql reads it, so the connection string has no password
+          echo "TASKS_DB_CONNECTION=Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres" >> "$GITHUB_ENV"
           for i in $(seq 1 60); do
-            if docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$pw" -Q "SELECT 1" >/dev/null 2>&1; then
+            if docker exec pg psql -h 127.0.0.1 -U postgres -c "SELECT 1" >/dev/null 2>&1; then
               exit 0
             fi
             sleep 2
           done
-          docker logs sql
+          docker logs pg
           exit 1
       - name: Restore the API and the tools (dotnet-ef creates the scratch database)
         working-directory: .

@@ -38,7 +38,7 @@ public static class Cli
         var export = JsonSerializer.Deserialize<ConvertedExport>(json, JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("Empty file.");
 
-        await using var db = new TasksDbContext(new DbContextOptionsBuilder<TasksDbContext>().UseSqlServer(connection).Options);
+        await using var db = new TasksDbContext(new DbContextOptionsBuilder<TasksDbContext>().UseNpgsql(connection).Options);
         if ((await db.Database.GetPendingMigrationsAsync()).Any())
         {
             Console.Error.WriteLine("The database has pending migrations. Locally: dotnet ef database update --project src/WebApi");
@@ -59,7 +59,7 @@ public static class Cli
                 return 0;
             }
 
-            await using var verifyDb = new TasksDbContext(new DbContextOptionsBuilder<TasksDbContext>().UseSqlServer(connection).Options);
+            await using var verifyDb = new TasksDbContext(new DbContextOptionsBuilder<TasksDbContext>().UseNpgsql(connection).Options);
             var problems = await ImportRunner.VerifyAsync(verifyDb, export, CancellationToken.None);
             if (problems.Count > 0)
             {

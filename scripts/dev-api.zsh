@@ -39,7 +39,7 @@ if (( ! $+TASKS_DB_CONNECTION )); then
 fi
 if [[ -n $db ]]; then
   if [[ $TASKS_DB_CONNECTION == *Database=* ]]; then
-    export TASKS_DB_CONNECTION=${TASKS_DB_CONNECTION/Database=tasks/Database=$db}
+    export TASKS_DB_CONNECTION=$(print -r -- $TASKS_DB_CONNECTION | sed -E "s/Database=[^;]*/Database=$db/")
   else
     export TASKS_DB_CONNECTION="$TASKS_DB_CONNECTION;Database=$db"
   fi

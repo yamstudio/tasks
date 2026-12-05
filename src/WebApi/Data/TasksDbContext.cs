@@ -36,7 +36,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
         var transaction = await Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            await Database.ExecuteSqlRawAsync("UPDATE Meta SET Seq = Seq WHERE Id = 1", cancellationToken);
+            await Database.ExecuteSqlRawAsync("UPDATE \"Meta\" SET \"Seq\" = \"Seq\" WHERE \"Id\" = 1", cancellationToken);
             return transaction;
         }
         catch
@@ -47,7 +47,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
     }
 
     /// <summary>
-    /// Runs a unit of work in a serialized write transaction under the context's execution strategy: if Azure SQL reports a
+    /// Runs a unit of work in a serialized write transaction under the context's execution strategy: if the database reports a
     /// transient error the whole unit runs again from the start on a clean change tracker, so <paramref name="work"/> must
     /// hold no state outside the context and must commit the transaction itself.
     /// </summary>
@@ -82,7 +82,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
 
         // ToListAsync, not SingleAsync: EF would wrap the UPDATE in a subquery to compose Single.
         var last = (await Database.SqlQuery<long>(
-                $"UPDATE Meta SET Seq = Seq + {changed.Count} OUTPUT inserted.Seq AS [Value] WHERE Id = 1")
+                $"UPDATE \"Meta\" SET \"Seq\" = \"Seq\" + {changed.Count} WHERE \"Id\" = 1 RETURNING \"Seq\" AS \"Value\"")
             .ToListAsync(cancellationToken)).Single();
         var next = last - changed.Count;
         foreach (var entry in changed)
@@ -105,7 +105,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>()
-            .HaveColumnType("datetime2(3)")
+            .HaveColumnType("timestamp with time zone")
             .HaveConversion<UtcDateTimeConverter>();
     }
 
@@ -138,7 +138,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
         {
             e.ToTable("TaskItem");
             e.Property(x => x.Title).HasMaxLength(500);
-            e.Property(x => x.Notes); // nvarchar(max)
+            e.Property(x => x.Notes); // text
             e.Property(x => x.DueDate).HasColumnType("date");
             e.HasOne(x => x.List).WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ListId, x.CompletedAt });
@@ -154,7 +154,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
 
         modelBuilder.Entity<Meta>(e =>
         {
-            e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1"));
+            e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "\"Id\" = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.ServerClock).HasMaxLength(64).HasDefaultValue("");
             e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = Data.Meta.CurrentSchemaVersion });
@@ -177,8 +177,9 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.Property(x => x.EntityId).ValueGeneratedNever();
             e.Property(x => x.Kind).HasMaxLength(20);
 
-            // Graph ids are case-sensitive and many differ only by case; the default collation would treat them as equal.
-            e.Property(x => x.SourceId).HasMaxLength(200).UseCollation("Latin1_General_100_BIN2");
+            // Graph ids are case-sensitive and many differ only by case. The "C" collation compares bytes, so they stay distinct
+            // and sort the same on every cluster, whatever its locale.
+            e.Property(x => x.SourceId).HasMaxLength(200).UseCollation("C");
             e.HasIndex(x => new { x.Kind, x.SourceId }).IsUnique();
         });
     }
@@ -192,7 +193,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Clocks).IsRequired().HasDefaultValue("{}");
             e.HasIndex(x => x.Seq).IsUnique();
-            e.ToTable(t => t.HasCheckConstraint($"CK_{typeof(T).Name}_ClocksJson", "ISJSON([Clocks]) = 1"));
+            e.ToTable(t => t.HasCheckConstraint($"CK_{typeof(T).Name}_ClocksJson", "\"Clocks\"::jsonb IS NOT NULL"));
         });
     }
 }

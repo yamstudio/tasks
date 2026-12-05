@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 using YamStudio.Theseus.WebApi.Data;
@@ -14,18 +13,25 @@ public sealed class SeqTests : IClassFixture<TestDatabase>
     public SeqTests(TestDatabase database) => this.database = database;
 
     [Fact]
-    public async Task Migrations_seed_the_counter_and_turn_on_snapshot_reads()
+    public async Task Migrations_seed_the_counter()
     {
         await using var db = database.CreateContext();
 
         var meta = await db.Meta.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, meta.Id);
+    }
 
-        await using var connection = new SqlConnection(database.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new SqlCommand(
-            "SELECT is_read_committed_snapshot_on FROM sys.databases WHERE name = DB_NAME()", connection);
-        Assert.True((bool)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!);
+    [Fact]
+    public async Task Applying_the_migrations_again_changes_nothing()
+    {
+        await using var db = database.CreateContext();
+        var before = await db.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
+
+        await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(before, await db.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, await db.Meta.CountAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public sealed class StaticUiTests : IClassFixture<WebApplicationFactory<Program>
 
         client = factory.WithWebHostBuilder(b =>
         {
-            b.UseSetting("TASKS_DB_CONNECTION", "Server=127.0.0.1,14335;Database=unused");
+            b.UseSetting("TASKS_DB_CONNECTION", "Host=127.0.0.1;Database=unused");
             b.UseSetting("TASKS_UI_ROOT", root);
         }).CreateClient();
     }

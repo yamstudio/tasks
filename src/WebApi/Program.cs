@@ -10,13 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 // The connection string comes from the environment (see scripts/dev-db.zsh) and never from a file in the repo.
 var connectionString = builder.Configuration["TASKS_DB_CONNECTION"]
     ?? throw new InvalidOperationException("TASKS_DB_CONNECTION is not set. Locally: set -a; source ~/.config/tasks/dev-db.env; set +a");
-// A remote database is reachable only from the real host (App Service sets WEBSITE_SITE_NAME) or when a person opts in for
-// one command (the release's migration step). The ASP.NET environment name is not used: it defaults to Production.
+// A database that is not on this machine is reachable only when a person opts in for one command. Production talks to
+// Postgres over a unix socket, which counts as local. The ASP.NET environment name is not used: it defaults to Production.
 DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllowed(builder.Configuration));
-// Azure SQL answers now and then with a transient error (a failover, throttling): retry those. A retry re-runs a whole
-// unit of work, so every write goes through TasksDbContext.InSerializedWriteAsync (a manual transaction cannot be retried
-// by itself).
-builder.Services.AddDbContext<TasksDbContext>(o => o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+// Retry is kept: a retry re-runs a whole unit of work, and every write goes through TasksDbContext.InSerializedWriteAsync
+// (a manual transaction cannot be retried by itself), so the rule still holds. Npgsql retries its own transient errors.
+builder.Services.AddDbContext<TasksDbContext>(o => o.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<EntityWriter>();
 builder.Services.AddProblemDetails();
