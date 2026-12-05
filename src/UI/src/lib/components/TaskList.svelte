@@ -14,6 +14,14 @@
   $effect(() => watchToday((day) => (today = day)));
   const listNames = $derived(new Map(ui.lists.map((l) => [l.id, l.name])));
   const selectedId = $derived(ui.selectedTask?.id);
+  // What a screen reader hears when a search finishes (the visible text changes silently otherwise).
+  const announcement = $derived(
+    !searching || ui.searching
+      ? ''
+      : ui.results.length === 0
+        ? 'Nothing found.'
+        : `${ui.results.length} ${ui.results.length === 1 ? 'task' : 'tasks'} found.`,
+  );
 </script>
 
 {#snippet row(task: TaskDto, showList: boolean)}
@@ -27,6 +35,8 @@
     onopen={() => store.selectTask(task.id)}
   />
 {/snippet}
+
+<div class="sr-only" role="status">{announcement}</div>
 
 {#if searching}
   <section aria-label="Search results" aria-busy={ui.searching}>

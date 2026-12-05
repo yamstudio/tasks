@@ -464,3 +464,67 @@ test('two folders with the same name both show up in the "Move to folder" menu',
 
   await expect(page.getByRole('menuitemradio', { name })).toHaveCount(2);
 });
+
+test('@phone the closed drawer cannot be tabbed into; the open one covers the page, takes focus, and Escape closes it', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const sidebar = page.locator('aside.sidebar');
+  const menu = page.getByRole('button', { name: 'Lists', exact: true });
+  await expect(sidebar).toHaveAttribute('inert', '');
+
+  await menu.click();
+  await expect(sidebar).not.toHaveAttribute('inert', '');
+  await expect(page.locator('main')).toHaveAttribute('inert', '');
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('aside.sidebar'))).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(sidebar).toHaveAttribute('inert', '');
+  await expect(page.locator('main')).not.toHaveAttribute('inert', '');
+  await expect(menu).toBeFocused();
+});
+
+test('@phone the task details are a modal dialog: focus goes in, the page behind is inert, Escape returns to the task', async ({
+  page,
+}) => {
+  const list = unique('Dialog');
+  const title = unique('Water the plants');
+  await createList(page, list);
+  await addTask(page, title);
+  const row = taskButton(page, title);
+  await row.focus();
+  await row.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'Task details' });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('main')).toHaveAttribute('inert', '');
+  await expect(page.getByRole('button', { name: 'Close details' })).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toBeFocused();
+});
+
+test('on a wide screen the lists are not made inert and the details are not a modal dialog', async ({
+  page,
+}) => {
+  const title = unique('Water the plants');
+  await createList(page, unique('Wide'));
+  await addTask(page, title);
+  await taskButton(page, title).click();
+
+  await expect(page.locator('aside.sidebar')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('main')).not.toHaveAttribute('inert', '');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a search says how many tasks it found to screen readers', async ({ page }) => {
+  const word = unique('Zebra').replace(' ', '');
+  await createList(page, unique('Find'));
+  await addTask(page, `${word} one`);
+  await addTask(page, `${word} two`);
+
+  await page.getByLabel('Search all tasks').fill(word);
+
+  await expect(page.getByRole('status').filter({ hasText: 'found' })).toHaveText('2 tasks found.');
+});

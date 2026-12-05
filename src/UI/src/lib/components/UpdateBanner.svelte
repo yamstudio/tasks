@@ -36,8 +36,8 @@
   button {
     padding: 0.35rem 0.9rem;
     border-radius: 999px;
-    background: var(--accent);
-    color: white;
+    background: var(--accent-text);
+    color: var(--on-accent);
     font-weight: 600;
   }
 </style>

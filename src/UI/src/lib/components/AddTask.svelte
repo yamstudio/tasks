@@ -15,6 +15,7 @@
 <form class="add" onsubmit={submit}>
   <span class="plus"><Icon name="plus" /></span>
   <input
+    enterkeyhint="done"
     type="text"
     placeholder="Add a task"
     aria-label="New task title"
