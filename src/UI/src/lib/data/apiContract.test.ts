@@ -56,6 +56,61 @@ describe.each(subjects)('the Api contract (%s)', (_name, make) => {
     expect(await api.getLists()).toEqual([]);
   });
 
+  it('creates, trims, renames and deletes folders', async () => {
+    const { api } = await withList();
+    const folder = await api.createFolder('  Home ');
+    expect(folder.name).toBe('Home');
+
+    expect((await api.patchFolder(folder.id, { name: 'Work' })).name).toBe('Work');
+    expect((await api.getFolders()).map((f) => f.name)).toEqual(['Work']);
+
+    await api.deleteFolder(folder.id);
+    expect(await api.getFolders()).toEqual([]);
+    await expect(api.patchFolder(folder.id, { name: 'Again' })).rejects.toMatchObject({
+      name: 'NotFoundError',
+    });
+  });
+
+  it('refuses a blank folder name', async () => {
+    const { api } = await withList();
+
+    await expect(api.createFolder('   ')).rejects.toThrow();
+  });
+
+  it('puts a list in a folder, moves it, and takes it out again, leaving the name alone', async () => {
+    const { api, list } = await withList();
+    const home = await api.createFolder('Home');
+    const work = await api.createFolder('Work');
+    expect(list.folderId).toBeNull();
+
+    expect((await api.patchList(list.id, { folderId: home.id })).folderId).toBe(home.id);
+    expect((await api.patchList(list.id, { folderId: work.id })).folderId).toBe(work.id);
+    const renamed = await api.patchList(list.id, { name: 'Chores' });
+    expect(renamed.folderId).toBe(work.id); // absent: untouched
+    expect((await api.patchList(list.id, { folderId: null })).folderId).toBeNull();
+  });
+
+  it('refuses to put a list in a folder that does not exist or was deleted', async () => {
+    const { api, list } = await withList();
+    const gone = await api.createFolder('Gone');
+    await api.deleteFolder(gone.id);
+
+    await expect(api.patchList(list.id, { folderId: gone.id })).rejects.toThrow();
+    await expect(api.patchList(list.id, { folderId: 'no-such-folder' })).rejects.toThrow();
+  });
+
+  it('keeps the lists and tasks of a deleted folder', async () => {
+    const { api, list } = await withList();
+    const folder = await api.createFolder('Doomed');
+    await api.patchList(list.id, { folderId: folder.id });
+    const task = await api.createTask({ listId: list.id, title: 'Still here' });
+
+    await api.deleteFolder(folder.id);
+
+    expect((await api.getLists()).map((l) => l.name)).toEqual(['Errands']);
+    expect((await api.getTasks({ listId: list.id })).items.map((t) => t.id)).toEqual([task.id]);
+  });
+
   it('creates a task with defaults, or with the optional fields', async () => {
     const { api, list } = await withList();
 

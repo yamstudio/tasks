@@ -1,6 +1,6 @@
 import type { Api, TaskQuery } from './api';
 import { compareTasks } from './taskOrder';
-import type { ListDto, StepDto, TaskDto } from './types';
+import type { FolderDto, ListDto, StepDto, TaskDto } from './types';
 
 /**
  * An in-memory server for tests, behaving like the real API (ordering, paging, the completed filter, titles
@@ -10,6 +10,7 @@ export function createFakeApi() {
   let n = 0;
   const id = () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
   const clock = () => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString();
+  const folders: FolderDto[] = [];
   const lists: ListDto[] = [];
   const tasks: TaskDto[] = [];
   const steps: StepDto[] = [];
@@ -35,7 +36,38 @@ export function createFakeApi() {
     }
   }
 
+  const liveFolder = (folderId: string) => {
+    if (!folders.some((f) => f.id === folderId)) throw new Error('The folder does not exist.');
+  };
+
   const api: Api = {
+    async getFolders() {
+      const snapshot = folders.map((f) => ({ ...f }));
+      await enter('getFolders');
+      return snapshot;
+    },
+    async createFolder(name) {
+      await enter('createFolder');
+      if (name.trim() === '') throw new Error('Name must be 1 to 200 characters.');
+      const folder = { id: id(), name: name.trim(), createdAt: clock(), updatedAt: clock() };
+      folders.push(folder);
+      return { ...folder };
+    },
+    async patchFolder(folderId, patch) {
+      await enter('patchFolder');
+      const folder = folders.find((f) => f.id === folderId);
+      if (!folder) throw notFound();
+      if (patch.name != null) folder.name = patch.name.trim();
+      return { ...folder };
+    },
+    async deleteFolder(folderId) {
+      await enter('deleteFolder');
+      // Like the server: the folder is gone, its lists keep the stale id.
+      folders.splice(
+        folders.findIndex((f) => f.id === folderId),
+        1,
+      );
+    },
     async getLists() {
       const snapshot = lists.map((l) => ({ ...l })); // the server answers at once; only the response is slow
       await enter('getLists');
@@ -43,7 +75,7 @@ export function createFakeApi() {
     },
     async createList(name) {
       await enter('createList');
-      const list = { id: id(), name: name.trim(), createdAt: clock(), updatedAt: clock() };
+      const list = { id: id(), name: name.trim(), folderId: null, createdAt: clock(), updatedAt: clock() };
       lists.push(list);
       return { ...list };
     },
@@ -52,6 +84,10 @@ export function createFakeApi() {
       const list = lists.find((l) => l.id === listId);
       if (!list) throw notFound();
       if (patch.name != null) list.name = patch.name.trim();
+      if (patch.folderId !== undefined) {
+        if (patch.folderId !== null) liveFolder(patch.folderId);
+        list.folderId = patch.folderId;
+      }
       return { ...list };
     },
     async deleteList(listId) {
@@ -155,9 +191,15 @@ export function createFakeApi() {
   return {
     api,
     calls,
+    /** Seeds a folder directly, as if it already existed on the server. */
+    seedFolder(name: string): FolderDto {
+      const folder = { id: id(), name, createdAt: clock(), updatedAt: clock() };
+      folders.push(folder);
+      return folder;
+    },
     /** Seeds a list directly, as if it already existed on the server. */
-    seedList(name: string): ListDto {
-      const list = { id: id(), name, createdAt: clock(), updatedAt: clock() };
+    seedList(name: string, folderId: string | null = null): ListDto {
+      const list = { id: id(), name, folderId, createdAt: clock(), updatedAt: clock() };
       lists.push(list);
       return list;
     },
@@ -182,6 +224,12 @@ export function createFakeApi() {
     removeTask(taskId: string) {
       tasks.splice(
         tasks.findIndex((t) => t.id === taskId),
+        1,
+      );
+    },
+    removeFolder(folderId: string) {
+      folders.splice(
+        folders.findIndex((f) => f.id === folderId),
         1,
       );
     },

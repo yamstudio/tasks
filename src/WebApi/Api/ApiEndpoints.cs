@@ -22,10 +22,44 @@ public static class ApiEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
         var api = app.MapGroup("/api");
+        MapFolders(api.MapGroup("/folders").WithTags("Folders"));
         MapLists(api.MapGroup("/lists").WithTags("Lists"));
         MapTasks(api.MapGroup("/tasks").WithTags("Tasks"));
         MapSteps(api.MapGroup("/steps").WithTags("Steps"));
         app.MapSync();
+    }
+
+    private static void MapFolders(RouteGroupBuilder g)
+    {
+        g.MapGet("/", async (TasksDbContext db, CancellationToken ct) =>
+            TypedResults.Ok((await db.Folders.AsNoTracking().Where(f => f.DeletedAt == null).OrderBy(f => f.Name).ThenBy(f => f.Id).ToListAsync(ct))
+                .Select(FolderDto.From).ToList()))
+            .WithName("GetFolders");
+
+        g.MapPost("/", async Task<Results<Created<FolderDto>, ProblemHttpResult>> (CreateFolderRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var id = Guid.NewGuid();
+            var result = await writer.CreateAsync(EntityKind.Folder, id, Fields((Field.Name, Values.Text(body.Name))), ct);
+            return result.Outcome == WriteOutcome.Ok
+                ? TypedResults.Created($"/api/folders/{id}", FolderDto.From((Folder)result.Row!))
+                : Problem(result);
+        }).WithName("CreateFolder");
+
+        g.MapPatch("/{id:guid}", async Task<Results<Ok<FolderDto>, NotFound, ProblemHttpResult>> (Guid id, PatchFolderRequest body, EntityWriter writer, CancellationToken ct) =>
+        {
+            var result = await PatchAsync(EntityKind.Folder, id, body, writer, ct);
+            return result.Outcome switch
+            {
+                WriteOutcome.Ok => TypedResults.Ok(FolderDto.From((Folder)result.Row!)),
+                WriteOutcome.NotFound => TypedResults.NotFound(),
+                _ => Problem(result),
+            };
+        }).WithName("PatchFolder");
+
+        // Deleting a folder only tombstones it: its lists and their tasks are untouched and read as unfoldered.
+        g.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound>> (Guid id, EntityWriter writer, CancellationToken ct) =>
+            (await writer.DeleteAsync(EntityKind.Folder, id, ct)).Outcome == WriteOutcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound())
+            .WithName("DeleteFolder");
     }
 
     private static void MapLists(RouteGroupBuilder g)
@@ -44,7 +78,10 @@ public static class ApiEndpoints
         g.MapPost("/", async Task<Results<Created<ListDto>, ProblemHttpResult>> (CreateListRequest body, EntityWriter writer, CancellationToken ct) =>
         {
             var id = Guid.NewGuid();
-            var result = await writer.CreateAsync(EntityKind.List, id, Fields((Field.Name, Values.Text(body.Name))), ct);
+            var values = body.FolderId is null
+                ? Fields((Field.Name, Values.Text(body.Name)))
+                : Fields((Field.Name, Values.Text(body.Name)), (Field.FolderId, Values.Id(body.FolderId)));
+            var result = await writer.CreateAsync(EntityKind.List, id, values, ct);
             return result.Outcome == WriteOutcome.Ok
                 ? TypedResults.Created($"/api/lists/{id}", ListDto.From((TaskList)result.Row!))
                 : Problem(result);

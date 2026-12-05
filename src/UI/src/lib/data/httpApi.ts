@@ -7,6 +7,12 @@ import type { Api } from './api';
 gen.defaults.baseUrl = '';
 
 export const httpApi: Api = {
+  getFolders: () => gen.getFolders(),
+  createFolder: (name) => gen.createFolder({ name }),
+  patchFolder: (id, patch) => gen.patchFolder(id, patch),
+  deleteFolder: async (id) => {
+    await gen.deleteFolder(id);
+  },
   getLists: () => gen.getLists(),
   createList: (name) => gen.createList({ name }),
   patchList: (id, patch) => gen.patchList(id, patch),

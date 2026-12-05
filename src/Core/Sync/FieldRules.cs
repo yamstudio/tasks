@@ -14,9 +14,10 @@ public static class FieldRules
     private static readonly ImmutableDictionary<EntityKind, ImmutableArray<Field>> Fields =
         new Dictionary<EntityKind, ImmutableArray<Field>>
         {
-            [EntityKind.List] = [Field.Name],
+            [EntityKind.List] = [Field.Name, Field.FolderId],
             [EntityKind.Task] = [Field.ListId, Field.Title, Field.Notes, Field.DueDate, Field.Starred, Field.CompletedAt],
             [EntityKind.Step] = [Field.TaskId, Field.Title, Field.CompletedAt],
+            [EntityKind.Folder] = [Field.Name],
         }.ToImmutableDictionary();
 
     private static readonly ImmutableDictionary<EntityKind, ImmutableArray<Field>> Required =
@@ -25,6 +26,7 @@ public static class FieldRules
             [EntityKind.List] = [Field.Name],
             [EntityKind.Task] = [Field.ListId, Field.Title],
             [EntityKind.Step] = [Field.TaskId, Field.Title],
+            [EntityKind.Folder] = [Field.Name],
         }.ToImmutableDictionary();
 
     public static ImmutableArray<Field> FieldsOf(EntityKind kind) => Fields[kind];
@@ -99,6 +101,14 @@ public static class FieldRules
                 }
 
                 error = "CompletedAt must be a UTC instant or null.";
+                return false;
+            case Field.FolderId:
+                if (value is NullValue || (value is IdValue folder && folder.Value != Guid.Empty))
+                {
+                    return true;
+                }
+
+                error = "FolderId must be a non-empty id or null.";
                 return false;
             case Field.ListId:
             case Field.TaskId:

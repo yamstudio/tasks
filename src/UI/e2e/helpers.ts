@@ -38,6 +38,13 @@ export async function createList(page: Page, name: string) {
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
 }
 
+export async function createFolder(page: Page, name: string) {
+  await openLists(page);
+  await page.getByLabel('New folder name').fill(name);
+  await page.getByLabel('New folder name').press('Enter');
+  await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+}
+
 /** The row's main button; anchored at the start so the star button, which also names the task, does not match. */
 export const taskButton = (page: Page, title: string) =>
   page.getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });

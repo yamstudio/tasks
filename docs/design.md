@@ -68,25 +68,27 @@ Every synced table has the same bookkeeping columns:
 
 ### Entities
 
-**`TaskList`**: `Name`. No manual order and no groups (owner decision, 2026-12-03): lists sort by name or recent activity, to be decided in the UI.
+**`Folder`**: `Name`. Groups lists in the sidebar (owner decision, 2026-12-05, reversing the earlier "no groups": the source app's list groups are not in the export API, so they could not be imported and are sorted by hand in the app). Flat, no nesting; a separate synced entity so renaming is one edit and an empty folder can exist. Deleting a folder tombstones only the folder: its lists and tasks are untouched, the lists keep their now-stale `FolderId`, and every client reads a `FolderId` that is not a live folder as "no folder".
+
+**`TaskList`**: `Name`, `FolderId` (nullable: no folder). No manual order (owner decision, 2026-12-03): the sidebar shows folders by name with their lists by name, then the lists in no folder by name.
 
 **`TaskItem`**: `ListId`, `Title`, `Notes` (nullable plain text; the export has no HTML notes), `DueDate` (a calendar date; the importer takes the date part of the export's due instants, see `import.md`), `Starred` (bool), `CompletedAt` (null = open). No manual order: open tasks sort by `CreatedAt` (direction to decide).
 
 **`Step`** (subtask): `TaskId`, `Title`, `CompletedAt`. Flat checklist, one level. **Decided (2026-12-04): built after the first schema, before the importer (done: table `Step`, class `TaskStep`, since `Step` is a reserved word in other .NET languages).** The export uses subtasks very little, but the importer must preserve the structure of the imported data, so no import runs until `Step` exists. It is an additive migration.
 
-**Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, list groups, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links back to the source email on tasks created by flagging an email) are not imported (decided 2026-12-04).
+**Not stored** (unused in the export, or the owner does not care): reminders, recurrence, attachments, categories, manual order, "My Day", list cosmetics, deleted tasks. The raw export keeps what the API exposes, so nothing is lost. Linked resources (links back to the source email on tasks created by flagging an email) are not imported (decided 2026-12-04).
 
 ### Relationships
 
 ```
-TaskList 1 ──< TaskItem 1 ──< Step
+Folder   1 ──< TaskList 1 ──< TaskItem 1 ──< Step      (a list's folder is optional)
 
 Meta          one row: Seq counter, schema version, server clock   (no relations)
 AppliedOp     OpId, DeviceId, AppliedAt              (no FK; idempotency log)
 ImportMap     EntityId (key), Kind + SourceId unique (soft pointer to any entity)
 ```
 
-The only foreign keys are `TaskItem.ListId` and `Step.TaskId`, with no cascades: deletion is tombstoning. Every synced table carries the bookkeeping columns above.
+The only foreign keys are `TaskList.FolderId` (nullable), `TaskItem.ListId` and `Step.TaskId`, with no cascades: deletion is tombstoning. Every synced table carries the bookkeeping columns above.
 
 ### How `Seq` is assigned
 

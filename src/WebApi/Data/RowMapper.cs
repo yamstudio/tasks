@@ -17,7 +17,12 @@ public static class RowMapper
 
         var (kind, fields) = row switch
         {
-            TaskList l => (EntityKind.List, new Dictionary<Field, FieldValue> { [Field.Name] = FieldValue.Of(l.Name) }),
+            Folder f => (EntityKind.Folder, new Dictionary<Field, FieldValue> { [Field.Name] = FieldValue.Of(f.Name) }),
+            TaskList l => (EntityKind.List, new Dictionary<Field, FieldValue>
+            {
+                [Field.Name] = FieldValue.Of(l.Name),
+                [Field.FolderId] = l.FolderId is { } folder ? FieldValue.Of(folder) : FieldValue.Null,
+            }),
             TaskItem t => (EntityKind.Task, new Dictionary<Field, FieldValue>
             {
                 [Field.ListId] = FieldValue.Of(t.ListId),
@@ -46,8 +51,12 @@ public static class RowMapper
         ArgumentNullException.ThrowIfNull(state);
         switch (row)
         {
+            case Folder f:
+                f.Name = Text(state, Field.Name)!;
+                break;
             case TaskList l:
                 l.Name = Text(state, Field.Name)!;
+                l.FolderId = state.Get(Field.FolderId) is IdValue folderId ? folderId.Value : null;
                 break;
             case TaskItem t:
                 t.ListId = ((IdValue)state.Get(Field.ListId)).Value;
@@ -74,6 +83,7 @@ public static class RowMapper
 
     public static SyncEntity NewRow(EntityKind kind, Guid id) => kind switch
     {
+        EntityKind.Folder => new Folder { Id = id },
         EntityKind.List => new TaskList { Id = id },
         EntityKind.Task => new TaskItem { Id = id },
         EntityKind.Step => new TaskStep { Id = id },

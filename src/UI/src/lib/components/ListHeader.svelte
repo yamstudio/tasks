@@ -1,13 +1,40 @@
 <script lang="ts">
   import { focusOnMount } from '../attach';
-  import type { ListDto } from '../data/types';
+  import type { FolderDto, ListDto } from '../data/types';
+  import OverflowMenu, { type MenuItem } from './OverflowMenu.svelte';
 
   interface Props {
     list: ListDto;
+    folders: FolderDto[];
     onrename: (name: string) => void;
     ondelete: () => void;
+    onmove: (folderId: string | null) => void;
   }
-  let { list, onrename, ondelete }: Props = $props();
+  let { list, folders, onrename, ondelete, onmove }: Props = $props();
+
+  // A list whose folder was deleted keeps the stale id; it is shown (and picked) as "No folder".
+  const current = $derived(folders.some((f) => f.id === list.folderId) ? list.folderId : null);
+
+  const items = $derived<MenuItem[]>([
+    { label: 'Rename', onselect: startRename },
+    // Only worth offering once there is a folder to move to.
+    ...(folders.length === 0
+      ? []
+      : [
+          {
+            label: 'Move to folder',
+            children: [
+              { label: 'No folder', checked: current === null, onselect: () => onmove(null) },
+              ...folders.map((f) => ({
+                label: f.name,
+                checked: current === f.id,
+                onselect: () => onmove(f.id),
+              })),
+            ],
+          },
+        ]),
+    { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
+  ]);
 
   let mode = $state<'view' | 'rename' | 'confirm-delete'>('view');
   let draft = $state('');
@@ -56,10 +83,7 @@
         <button type="button" onclick={() => (mode = 'view')}>Cancel</button>
       </span>
     {:else}
-      <span class="actions">
-        <button type="button" onclick={startRename}>Rename</button>
-        <button type="button" onclick={() => (mode = 'confirm-delete')}>Delete</button>
-      </span>
+      <OverflowMenu label={`More actions for list ${list.name}`} {items} />
     {/if}
   {/if}
 </div>
@@ -91,7 +115,6 @@
     background: transparent;
     outline: none;
   }
-  .actions,
   .confirm {
     display: flex;
     gap: 0.75rem;

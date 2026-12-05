@@ -11,6 +11,7 @@
   import TaskList from './lib/components/TaskList.svelte';
   import UpdateBanner from './lib/components/UpdateBanner.svelte';
   import { hashForList, isDiagnosticsHash, listIdFromHash } from './lib/route';
+  import { createEdgeSwipe } from './lib/swipe';
 
   let menuOpen = $state(false);
   let page = $state<'lists' | 'diagnostics'>(isDiagnosticsHash(location.hash) ? 'diagnostics' : 'lists');
@@ -50,6 +51,25 @@
     if (ui.selectedListId !== null) history.replaceState(null, '', hashForList(ui.selectedListId));
   }
 
+  // A swipe right from the left edge opens the lists drawer, as on iOS. Only on the phone layout (where the lists are a
+  // drawer), and not while the task details cover the screen.
+  const edgeSwipe = createEdgeSwipe();
+  const phoneLayout = () => matchMedia('(max-width: 52rem)').matches;
+
+  function ontouchstart(event: TouchEvent) {
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || !touch || menuOpen || ui.selectedTask !== null || !phoneLayout()) {
+      edgeSwipe.end();
+      return;
+    }
+    edgeSwipe.start(touch.clientX, touch.clientY);
+  }
+
+  function ontouchmove(event: TouchEvent) {
+    const touch = event.touches[0];
+    if (touch && edgeSwipe.move(touch.clientX, touch.clientY)) menuOpen = true;
+  }
+
   function onsearch(event: Event & { currentTarget: HTMLInputElement }) {
     search = event.currentTarget.value;
     clearTimeout(searchTimer);
@@ -57,7 +77,13 @@
   }
 </script>
 
-<svelte:window {onhashchange} />
+<svelte:window
+  {onhashchange}
+  {ontouchstart}
+  {ontouchmove}
+  ontouchend={edgeSwipe.end}
+  ontouchcancel={edgeSwipe.end}
+/>
 
 <div class="shell" class:has-detail={ui.selectedTask !== null}>
   <header class="topbar">
@@ -97,8 +123,10 @@
       {#key currentList.id}
         <ListHeader
           list={currentList}
+          folders={ui.folders}
           onrename={(name) => store.renameList(currentList.id, name)}
           ondelete={() => store.deleteList(currentList.id)}
+          onmove={(folderId) => store.moveList(currentList.id, folderId)}
         />
       {/key}
     {:else if ui.query !== ''}
