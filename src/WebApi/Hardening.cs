@@ -28,7 +28,10 @@ public static class Hardening
             var headers = context.Response.Headers;
             headers["Content-Security-Policy"] = ContentSecurityPolicy;
             headers["X-Content-Type-Options"] = "nosniff";
-            headers["Referrer-Policy"] = "no-referrer";
+            // Not "no-referrer": the host's sign-in layer (App Service authentication) refuses a POST that carries no
+            // Referer, with an empty 403 that never reaches the app (found in production after v0.5.0: every sync
+            // failed). "same-origin" still sends nothing to other sites, and sends the Referer on this site's own requests.
+            headers["Referrer-Policy"] = "same-origin";
 
             if (context.Request.Path.StartsWithSegments("/api") && (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method)))
             {
