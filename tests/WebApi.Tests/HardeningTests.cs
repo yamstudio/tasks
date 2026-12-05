@@ -50,7 +50,8 @@ public sealed class HardeningTests : IClassFixture<TestDatabase>, IAsyncLifetime
 
             Assert.Equal(Hardening.ContentSecurityPolicy, response.Headers.GetValues("Content-Security-Policy").Single());
             Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
-            Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+            // Never "no-referrer": the host's sign-in layer refuses a POST without a Referer (empty 403), which broke every sync.
+            Assert.Equal("same-origin", response.Headers.GetValues("Referrer-Policy").Single());
         }
     }
 
