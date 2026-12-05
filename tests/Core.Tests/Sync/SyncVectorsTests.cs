@@ -45,32 +45,49 @@ public sealed class SyncVectorsTests
         return (results, state is null ? null : JsonNode.Parse(SyncJson.WriteState(state)));
     }
 
-    [Fact]
-    public void The_c_sharp_core_matches_the_shared_vectors()
-    {
-        var path = VectorsPath();
-        var root = JsonNode.Parse(File.ReadAllText(path))!;
-        var update = Environment.GetEnvironmentVariable("UPDATE_VECTORS") == "1";
+    private static JsonNode Load() => JsonNode.Parse(File.ReadAllText(VectorsPath()))!;
 
+    /// <summary>One test case per vector, so a failure names the vector and the rest still run.</summary>
+    public static TheoryData<string> VectorNames()
+    {
+        var names = new TheoryData<string>();
+        foreach (var vector in Load()["vectors"]!.AsArray())
+        {
+            names.Add(vector!["name"]!.GetValue<string>());
+        }
+
+        return names;
+    }
+
+    [Theory]
+    [MemberData(nameof(VectorNames))]
+    public void The_c_sharp_core_matches_the_shared_vector(string name)
+    {
+        var vector = Load()["vectors"]!.AsArray().Single(v => v!["name"]!.GetValue<string>() == name)!;
+        var (results, state) = Run(vector);
+        var expect = vector["expect"];
+
+        Assert.True(expect is not null, $"{name}: no expected result; run with UPDATE_VECTORS=1.");
+        Assert.True(JsonNode.DeepEquals(expect!["results"], results), $"{name}: results {results.ToJsonString()}");
+        Assert.True(JsonNode.DeepEquals(expect["state"], state), $"{name}: final state differs");
+    }
+
+    /// <summary>Does nothing unless <c>UPDATE_VECTORS=1</c>: then it rewrites the expected results from this core.</summary>
+    [Fact]
+    public void Rewrite_the_expected_results_when_asked()
+    {
+        if (Environment.GetEnvironmentVariable("UPDATE_VECTORS") != "1")
+        {
+            return;
+        }
+
+        var root = Load();
         foreach (var vector in root["vectors"]!.AsArray())
         {
             var (results, state) = Run(vector!);
-            if (update)
-            {
-                vector!["expect"] = new JsonObject { ["results"] = results, ["state"] = state };
-                continue;
-            }
-
-            var name = vector!["name"]!.GetValue<string>();
-            var expect = vector["expect"];
-            Assert.True(expect is not null, $"{name}: no expected result; run with UPDATE_VECTORS=1.");
-            Assert.True(JsonNode.DeepEquals(expect!["results"], results), $"{name}: results {results.ToJsonString()}");
-            Assert.True(JsonNode.DeepEquals(expect["state"], state), $"{name}: final state differs");
+            vector!["expect"] = new JsonObject { ["results"] = results, ["state"] = state };
         }
 
-        if (update)
-        {
-            File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        }
+        File.WriteAllText(VectorsPath(), root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
     }
 }

@@ -1,91 +1,32 @@
 import type { Api } from './api';
-import { firstList, groupLists } from './folderGroups';
+import { firstList } from './folderGroups';
+import { createFolderActions } from './folderActions';
 import { describeError, isNotFound } from './httpApi';
-import { canMove as canMoveRanked, planMove, planPlace, type Move, type RankChange } from './rank';
+import {
+  COMPLETED_PAGE,
+  OPEN_LIMIT,
+  SEARCH_LIMIT,
+  initialState,
+  noCompleted,
+  sortedByName,
+  type AppState,
+  applyTaskPatch,
+} from './state';
 import { upsertSorted } from './taskOrder';
-import type {
-  FolderDto,
-  ListDto,
-  PatchFolderRequest,
-  PatchListRequest,
-  PatchStepRequest,
-  PatchTaskRequest,
-  StepDto,
-  TaskDto,
-} from './types';
+import type { PatchStepRequest, PatchTaskRequest, StepDto, TaskDto } from './types';
 
 // The app's state and every way it changes. Plain TypeScript with no framework imports: the UI layer only
 // subscribes (the Svelte store contract) and calls actions. Online-first: the server is the truth, edits are
 // applied locally at once and rolled back with a message if the server refuses them.
 
-export interface CompletedState {
-  expanded: boolean;
-  loaded: boolean;
-  loading: boolean;
-  items: TaskDto[];
-  hasMore: boolean;
-}
-
-export interface AppState {
-  folders: FolderDto[];
-  lists: ListDto[];
-  listsLoaded: boolean;
-  selectedListId: string | null;
-  /** Non-empty means "search every list"; the list view is then not shown. */
-  query: string;
-  open: TaskDto[];
-  openLoading: boolean;
-  completed: CompletedState;
-  results: TaskDto[];
-  searching: boolean;
-  /** The task open in the detail panel. Kept here, not looked up, so it survives leaving every list (completing it). */
-  selectedTask: TaskDto | null;
-  steps: StepDto[];
-  error: string | null;
-}
-
-export const OPEN_LIMIT = 5000;
-export const COMPLETED_PAGE = 100;
-export const SEARCH_LIMIT = 200;
-
-const noCompleted = (): CompletedState => ({
-  expanded: false,
-  loaded: false,
-  loading: false,
-  items: [],
-  hasMore: false,
-});
-
-const initialState = (): AppState => ({
-  folders: [],
-  lists: [],
-  listsLoaded: false,
-  selectedListId: null,
-  query: '',
-  open: [],
-  openLoading: false,
-  completed: noCompleted(),
-  results: [],
-  searching: false,
-  selectedTask: null,
-  steps: [],
-  error: null,
-});
-
-/** `patch` applied to a task as the server will apply it (titles trimmed, empty notes become null). */
-export function applyTaskPatch(task: TaskDto, patch: PatchTaskRequest): TaskDto {
-  const next = { ...task };
-  if (patch.title != null) next.title = patch.title.trim();
-  if (patch.starred != null) next.starred = patch.starred;
-  if (patch.listId != null) next.listId = patch.listId;
-  if (patch.notes !== undefined) next.notes = patch.notes === '' ? null : patch.notes;
-  if (patch.dueDate !== undefined) next.dueDate = patch.dueDate;
-  if (patch.completedAt !== undefined) next.completedAt = patch.completedAt;
-  return next;
-}
-
-const sortedByName = <T extends { name: string; id: string }>(lists: T[]) =>
-  [...lists].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+export {
+  OPEN_LIMIT,
+  COMPLETED_PAGE,
+  SEARCH_LIMIT,
+  applyTaskPatch,
+  type AppState,
+  type CompletedState,
+} from './state';
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -104,46 +45,22 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
   // Edits to one task run one after another, so the last edit is the last the server sees.
   const chains = new Map<string, Promise<void>>();
 
-  // The groups a folder or a list can be reordered within, in the order the sidebar shows them.
-  const folderOrder = () => groupLists(state.folders, state.lists).groups.map((g) => g.folder);
-  const listGroupOf = (id: string): ListDto[] | undefined => {
-    const { groups, loose } = groupLists(state.folders, state.lists);
-    return [...groups.map((g) => g.lists), loose].find((group) => group.some((l) => l.id === id));
-  };
-
-  async function writeFolderRanks(changes: RankChange[]) {
-    try {
-      for (const change of changes) {
-        const saved = await api.patchFolder(change.id, { rank: change.rank });
-        listsRev++;
-        set({ folders: sortedByName(state.folders.map((f) => (f.id === change.id ? saved : f))) });
-      }
-    } catch (error) {
-      fail(error);
-    }
-  }
-
-  /** Writes the new keys, one edit per list; `moved` also puts that list in its new folder, in its own edit. */
-  async function writeListChanges(changes: RankChange[], moved?: { id: string; folderId: string | null }) {
-    const edits = new Map<string, PatchListRequest>(changes.map((c) => [c.id, { rank: c.rank }]));
-    if (moved) edits.set(moved.id, { ...edits.get(moved.id), folderId: moved.folderId });
-    try {
-      for (const [id, patch] of edits) {
-        const saved = await api.patchList(id, patch);
-        listsRev++;
-        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
-      }
-    } catch (error) {
-      fail(error);
-    }
-  }
-
   function set(change: Partial<AppState>) {
     state = { ...state, ...change };
     for (const listener of [...listeners]) listener(state);
   }
 
   const fail = (error: unknown) => set({ error: describeError(error) });
+
+  const organizer = createFolderActions({
+    api,
+    getState: () => state,
+    set,
+    fail,
+    touchLists: () => {
+      listsRev++;
+    },
+  });
 
   const findTask = (id: string): TaskDto | undefined =>
     state.open.find((t) => t.id === id) ??
@@ -537,105 +454,6 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
       }
     },
 
-    async renameList(id: string, name: string) {
-      const patch: PatchListRequest = { name };
-      try {
-        const saved = await api.patchList(id, patch);
-        listsRev++;
-        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
-      } catch (error) {
-        fail(error);
-      }
-    },
-
-    /**
-     * Puts a list in a folder, or (with null) takes it out of its folder. It lands last there: its old place among
-     * the lists of another folder means nothing, so its key is dropped and it sorts after the ones placed by hand.
-     */
-    async moveList(id: string, folderId: string | null) {
-      const current = state.lists.find((l) => l.id === id);
-      const patch: PatchListRequest = current?.rank != null ? { folderId, rank: null } : { folderId };
-      try {
-        const saved = await api.patchList(id, patch);
-        listsRev++;
-        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
-      } catch (error) {
-        fail(error);
-      }
-    },
-
-    /** Whether the folder can move that way (false at the edge of its group), so a menu can leave the choice out. */
-    canMoveFolder: (id: string, move: Move) => canMoveRanked(folderOrder(), id, move),
-    canMoveList: (id: string, move: Move) => canMoveRanked(listGroupOf(id) ?? [], id, move),
-
-    /** Moves a folder up, down, to the top or to the bottom among the folders. */
-    async moveFolderTo(id: string, move: Move) {
-      await writeFolderRanks(planMove(folderOrder(), id, move));
-    },
-
-    /** Moves a list up, down, to the top or to the bottom among the lists in the same folder (or outside any). */
-    async moveListTo(id: string, move: Move) {
-      await writeListChanges(planMove(listGroupOf(id) ?? [], id, move));
-    },
-
-    /** Puts a folder at `index` among the folders (what dropping it there means). */
-    async placeFolder(id: string, index: number) {
-      const folder = state.folders.find((f) => f.id === id);
-      if (folder) await writeFolderRanks(planPlace(folderOrder(), folder, index));
-    },
-
-    /**
-     * Puts a list at `index` among the lists of `folderId` (null: outside any folder). Dropping it where it already
-     * is does nothing; dropping it into another folder changes its folder and its place in one edit.
-     */
-    async placeList(id: string, folderId: string | null, index: number) {
-      const list = state.lists.find((l) => l.id === id);
-      if (!list) return;
-      const current = state.folders.some((f) => f.id === list.folderId) ? list.folderId : null;
-      const { groups, loose } = groupLists(state.folders, state.lists);
-      const destination =
-        folderId === null ? loose : (groups.find((g) => g.folder.id === folderId)?.lists ?? []);
-      await writeListChanges(
-        planPlace(destination, list, index),
-        current === folderId ? undefined : { id, folderId },
-      );
-    },
-
-    async createFolder(name: string) {
-      const text = name.trim();
-      if (!text) return;
-      try {
-        const folder = await api.createFolder(text);
-        listsRev++;
-        set({ folders: sortedByName([...state.folders, folder]) });
-      } catch (error) {
-        fail(error);
-      }
-    },
-
-    async renameFolder(id: string, name: string) {
-      const patch: PatchFolderRequest = { name };
-      try {
-        const saved = await api.patchFolder(id, patch);
-        listsRev++;
-        set({ folders: sortedByName(state.folders.map((f) => (f.id === id ? saved : f))) });
-      } catch (error) {
-        fail(error);
-      }
-    },
-
-    /** Deletes the folder only. Its lists stay, with their tasks, and show up outside any folder. */
-    async deleteFolder(id: string) {
-      try {
-        await api.deleteFolder(id);
-      } catch (error) {
-        fail(error);
-        return;
-      }
-      listsRev++;
-      set({ folders: state.folders.filter((f) => f.id !== id) });
-    },
-
     async deleteList(id: string) {
       try {
         await api.deleteList(id);
@@ -654,6 +472,8 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
         set({ selectedListId: null, open: [], completed: noCompleted(), selectedTask: null, steps: [] });
       }
     },
+
+    ...organizer,
 
     dismissError: () => set({ error: null }),
   };
