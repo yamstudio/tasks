@@ -739,6 +739,9 @@
             "Name": {
               "t": "text",
               "v": "Home"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -817,6 +820,9 @@
             "FolderId": {
               "t": "id",
               "v": "33333333-0000-0000-0000-0000000000f1"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -863,6 +869,9 @@
               "v": "Chores"
             },
             "FolderId": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -954,6 +963,9 @@
             },
             "FolderId": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -1032,6 +1044,9 @@
             "FolderId": {
               "t": "id",
               "v": "33333333-0000-0000-0000-0000000000f2"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -1093,6 +1108,9 @@
               "v": "Chores"
             },
             "FolderId": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -1156,6 +1174,407 @@
             "ListId": {
               "t": "id",
               "v": "33333333-0000-0000-0000-0000000000f1"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Sweep"
+            },
+            "Notes": {
+              "t": "null"
+            },
+            "DueDate": {
+              "t": "null"
+            },
+            "Starred": {
+              "t": "flag",
+              "v": false
+            },
+            "CompletedAt": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "a folder can be ranked and unranked",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000201",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Folder",
+          "entityId": "33333333-0000-0000-0000-0000000000d1",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Errands"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000202",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Folder",
+          "entityId": "33333333-0000-0000-0000-0000000000d1",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "V"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000203",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Folder",
+          "entityId": "33333333-0000-0000-0000-0000000000d1",
+          "field": "Rank",
+          "value": {
+            "t": "null"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "Folder",
+          "id": "33333333-0000-0000-0000-0000000000d1",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Errands"
+            },
+            "Rank": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Rank": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000003000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "a list is created with a rank",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000204",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            },
+            "Rank": {
+              "t": "text",
+              "v": "k"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "22222222-0000-0000-0000-0000000000d2",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            },
+            "FolderId": {
+              "t": "null"
+            },
+            "Rank": {
+              "t": "text",
+              "v": "k"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Rank": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "a rank must be plain letters and digits",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000205",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000206",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "a b"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000207",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000003000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": ""
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000208",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000004000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000209",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000005000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "flag",
+            "v": true
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Rejected/InvalidValue",
+          "Rejected/InvalidValue",
+          "Rejected/InvalidValue",
+          "Rejected/InvalidValue"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "22222222-0000-0000-0000-0000000000d2",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            },
+            "FolderId": {
+              "t": "null"
+            },
+            "Rank": {
+              "t": "null"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "the later rank wins whatever order the devices deliver them in",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000210",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "values": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000211",
+          "deviceId": "bbbbbbbb-0000-0000-0000-000000000002",
+          "clock": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "m"
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000212",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "List",
+          "entityId": "22222222-0000-0000-0000-0000000000d2",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "c"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Applied/None",
+          "Unchanged/None"
+        ],
+        "state": {
+          "kind": "List",
+          "id": "22222222-0000-0000-0000-0000000000d2",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:03.0000000Z",
+          "fields": {
+            "Name": {
+              "t": "text",
+              "v": "Home"
+            },
+            "FolderId": {
+              "t": "null"
+            },
+            "Rank": {
+              "t": "text",
+              "v": "m"
+            }
+          },
+          "clocks": {
+            "Name": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+            "Rank": "0000000003000:000000:bbbbbbbb000000000000000000000002",
+            "_life": "0000000003000:000000:bbbbbbbb000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "a task has no rank field",
+      "now": 10000,
+      "ops": [
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000213",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000001000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Create",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-0000000000d3",
+          "values": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-0000000000d2"
+            },
+            "Title": {
+              "t": "text",
+              "v": "Sweep"
+            }
+          }
+        },
+        {
+          "opId": "cccccccc-0000-0000-0000-000000000214",
+          "deviceId": "aaaaaaaa-0000-0000-0000-000000000001",
+          "clock": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+          "baseSeq": 0,
+          "kind": "Set",
+          "entity": "Task",
+          "entityId": "11111111-0000-0000-0000-0000000000d3",
+          "field": "Rank",
+          "value": {
+            "t": "text",
+            "v": "V"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          "Applied/None",
+          "Rejected/InvalidField"
+        ],
+        "state": {
+          "kind": "Task",
+          "id": "11111111-0000-0000-0000-0000000000d3",
+          "deleted": false,
+          "createdAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "fields": {
+            "ListId": {
+              "t": "id",
+              "v": "22222222-0000-0000-0000-0000000000d2"
             },
             "Title": {
               "t": "text",

@@ -88,16 +88,17 @@ public sealed class SyncJsonTests
         Assert.Contains("date", error, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>What a v1 server (and an app that synced with it) stored for a list: no <c>FolderId</c> yet.</summary>
+    /// <summary>What a v1 server (and an app that synced with it) stored for a list: no <c>FolderId</c> or <c>Rank</c> yet.</summary>
     private static string ListStateFromBeforeFolders()
     {
         var create = Op.Create(
             Guid.NewGuid(), Phone, new Hlc(1000, 0, Phone), 0, EntityKind.List, ListId,
             ImmutableDictionary<Field, FieldValue>.Empty.Add(Field.Name, FieldValue.Of("Errands")));
         var json = SyncJson.WriteState(OpApplier.Apply(null, create, Now).State!);
-        var old = json.Replace(",\"FolderId\":{\"t\":\"null\"}", string.Empty, StringComparison.Ordinal);
+        var old = json.Replace(",\"FolderId\":{\"t\":\"null\"},\"Rank\":{\"t\":\"null\"}", string.Empty, StringComparison.Ordinal);
         Assert.NotEqual(json, old); // the fixture really lacks the field
         Assert.DoesNotContain("FolderId", old, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rank", old, StringComparison.Ordinal);
         return old;
     }
 
@@ -107,6 +108,7 @@ public sealed class SyncJsonTests
         Assert.True(SyncJson.TryReadState(ListStateFromBeforeFolders(), out var state, out var error), error);
 
         Assert.Equal(FieldValue.Null, state!.Get(Field.FolderId));
+        Assert.Equal(FieldValue.Null, state.Get(Field.Rank));
         Assert.Equal(FieldValue.Of("Errands"), state.Get(Field.Name));
     }
 

@@ -127,6 +127,8 @@
           onrename={(name) => store.renameList(currentList.id, name)}
           ondelete={() => store.deleteList(currentList.id)}
           onmove={(folderId) => store.moveList(currentList.id, folderId)}
+          canReorder={(move) => store.canMoveList(currentList.id, move)}
+          onreorder={(move) => store.moveListTo(currentList.id, move)}
         />
       {/key}
     {:else if ui.query !== ''}

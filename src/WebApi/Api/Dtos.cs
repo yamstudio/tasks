@@ -6,18 +6,18 @@ using YamStudio.Theseus.WebApi.Data;
 
 namespace YamStudio.Theseus.WebApi.Api;
 
-public sealed record FolderDto(Guid Id, string Name, DateTime CreatedAt, DateTime UpdatedAt)
+public sealed record FolderDto(Guid Id, string Name, string? Rank, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static FolderDto From(Folder f) => new(f.Id, f.Name, f.CreatedAt, f.UpdatedAt);
+    public static FolderDto From(Folder f) => new(f.Id, f.Name, f.Rank, f.CreatedAt, f.UpdatedAt);
 }
 
 /// <summary>
 /// <c>FolderId</c> is the stored value. A list whose folder was deleted keeps pointing at it; a client treats a
 /// <c>FolderId</c> that is not among the live folders as no folder.
 /// </summary>
-public sealed record ListDto(Guid Id, string Name, Guid? FolderId, DateTime CreatedAt, DateTime UpdatedAt)
+public sealed record ListDto(Guid Id, string Name, Guid? FolderId, string? Rank, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static ListDto From(TaskList l) => new(l.Id, l.Name, l.FolderId, l.CreatedAt, l.UpdatedAt);
+    public static ListDto From(TaskList l) => new(l.Id, l.Name, l.FolderId, l.Rank, l.CreatedAt, l.UpdatedAt);
 }
 
 public sealed record TaskDto(
@@ -83,6 +83,8 @@ public abstract class PatchRequest
 public sealed class PatchFolderRequest : PatchRequest
 {
     public string? Name { get => null; set => Set(Field.Name, Values.Text(value)); }
+
+    public string? Rank { get => null; set => Set(Field.Rank, Values.Text(value)); }
 }
 
 public sealed class PatchListRequest : PatchRequest
@@ -90,6 +92,8 @@ public sealed class PatchListRequest : PatchRequest
     public string? Name { get => null; set => Set(Field.Name, Values.Text(value)); }
 
     public Guid? FolderId { get => null; set => Set(Field.FolderId, Values.Id(value)); }
+
+    public string? Rank { get => null; set => Set(Field.Rank, Values.Text(value)); }
 }
 
 public sealed class PatchTaskRequest : PatchRequest

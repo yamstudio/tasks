@@ -1,7 +1,9 @@
 <script lang="ts">
   import { focusOnMount } from '../attach';
+  import type { Move } from '../data/rank';
   import type { FolderDto } from '../data/types';
   import Icon from './Icon.svelte';
+  import { moveMenu } from './moveMenu';
   import OverflowMenu from './OverflowMenu.svelte';
 
   interface Props {
@@ -10,8 +12,10 @@
     ontoggle: () => void;
     onrename: (name: string) => void;
     ondelete: () => void;
+    canMove: (move: Move) => boolean;
+    onmove: (move: Move) => void;
   }
-  let { folder, expanded, ontoggle, onrename, ondelete }: Props = $props();
+  let { folder, expanded, ontoggle, onrename, ondelete, canMove, onmove }: Props = $props();
 
   let mode = $state<'view' | 'rename' | 'confirm-delete'>('view');
   let draft = $state('');
@@ -67,6 +71,7 @@
         label={`More actions for folder ${folder.name}`}
         items={[
           { label: 'Rename', onselect: startRename },
+          ...moveMenu(canMove, onmove),
           { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
         ]}
       />

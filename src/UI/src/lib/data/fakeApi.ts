@@ -49,7 +49,7 @@ export function createFakeApi() {
     async createFolder(name) {
       await enter('createFolder');
       if (name.trim() === '') throw new Error('Name must be 1 to 200 characters.');
-      const folder = { id: id(), name: name.trim(), createdAt: clock(), updatedAt: clock() };
+      const folder = { id: id(), name: name.trim(), rank: null, createdAt: clock(), updatedAt: clock() };
       folders.push(folder);
       return { ...folder };
     },
@@ -58,6 +58,7 @@ export function createFakeApi() {
       const folder = folders.find((f) => f.id === folderId);
       if (!folder) throw notFound();
       if (patch.name != null) folder.name = patch.name.trim();
+      if (patch.rank !== undefined) folder.rank = patch.rank;
       return { ...folder };
     },
     async deleteFolder(folderId) {
@@ -75,7 +76,14 @@ export function createFakeApi() {
     },
     async createList(name) {
       await enter('createList');
-      const list = { id: id(), name: name.trim(), folderId: null, createdAt: clock(), updatedAt: clock() };
+      const list = {
+        id: id(),
+        name: name.trim(),
+        folderId: null,
+        rank: null,
+        createdAt: clock(),
+        updatedAt: clock(),
+      };
       lists.push(list);
       return { ...list };
     },
@@ -88,6 +96,7 @@ export function createFakeApi() {
         if (patch.folderId !== null) liveFolder(patch.folderId);
         list.folderId = patch.folderId;
       }
+      if (patch.rank !== undefined) list.rank = patch.rank;
       return { ...list };
     },
     async deleteList(listId) {
@@ -192,14 +201,14 @@ export function createFakeApi() {
     api,
     calls,
     /** Seeds a folder directly, as if it already existed on the server. */
-    seedFolder(name: string): FolderDto {
-      const folder = { id: id(), name, createdAt: clock(), updatedAt: clock() };
+    seedFolder(name: string, rank: string | null = null): FolderDto {
+      const folder = { id: id(), name, rank, createdAt: clock(), updatedAt: clock() };
       folders.push(folder);
       return folder;
     },
     /** Seeds a list directly, as if it already existed on the server. */
-    seedList(name: string, folderId: string | null = null): ListDto {
-      const list = { id: id(), name, folderId, createdAt: clock(), updatedAt: clock() };
+    seedList(name: string, folderId: string | null = null, rank: string | null = null): ListDto {
+      const list = { id: id(), name, folderId, rank, createdAt: clock(), updatedAt: clock() };
       lists.push(list);
       return list;
     },

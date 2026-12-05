@@ -300,3 +300,38 @@ test('@phone the folder menu opens inside the screen from the drawer', async ({ 
   await page.getByRole('menuitem', { name: 'Rename' }).click();
   await expect(page.getByLabel('Folder name', { exact: true })).toBeFocused(); // and Rename goes straight to editing
 });
+
+test('folders and lists can be put in any order, and the order survives a reload', async ({ page }) => {
+  const firstFolder = unique('Folder');
+  const secondFolder = unique('Folder');
+  const firstList = unique('Zulu a'); // by name these come last and in this order, so the second can move to the top
+  const secondList = unique('Zulu b');
+  await createFolder(page, firstFolder);
+  await createFolder(page, secondFolder);
+  await createList(page, firstList);
+  await createList(page, secondList); // open
+
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+  const position = async (name: string) => {
+    await openLists(page);
+    const labels = await nav.getByRole('button').allInnerTexts();
+    return labels.findIndex((label) => label.trim() === name);
+  };
+  // Never ordered by hand: by name, so the first of two folders created in either order is the one named first.
+  const [earlier, later] = [firstFolder, secondFolder].sort();
+  expect(await position(earlier!)).toBeLessThan(await position(later!));
+
+  await page.getByRole('button', { name: `More actions for folder ${later}` }).click();
+  await page.getByRole('menuitem', { name: 'Reorder' }).click();
+  await page.getByRole('menuitem', { name: 'To the top' }).click();
+  await expect.poll(() => position(later!)).toBeLessThan(await position(earlier!));
+
+  await page.getByRole('button', { name: `More actions for list ${secondList}` }).click();
+  await page.getByRole('menuitem', { name: 'Reorder' }).click();
+  await page.getByRole('menuitem', { name: 'To the top' }).click();
+  await expect.poll(async () => (await position(secondList)) < (await position(firstList))).toBe(true);
+
+  await page.reload();
+  expect(await position(later!)).toBeLessThan(await position(earlier!));
+  expect(await position(secondList)).toBeLessThan(await position(firstList));
+});

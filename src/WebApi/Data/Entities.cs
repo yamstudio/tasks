@@ -24,6 +24,9 @@ public abstract class SyncEntity
 public sealed class Folder : SyncEntity
 {
     public string Name { get; set; } = "";
+
+    /// <summary>Sort key among folders (compared as plain text); null means never placed by hand (sorted last, by name).</summary>
+    public string? Rank { get; set; }
 }
 
 public sealed class TaskList : SyncEntity
@@ -34,6 +37,9 @@ public sealed class TaskList : SyncEntity
     public Guid? FolderId { get; set; }
 
     public Folder? Folder { get; set; }
+
+    /// <summary>Sort key among the lists with the same folder (plain text order); null means never placed by hand.</summary>
+    public string? Rank { get; set; }
 }
 
 public sealed class TaskItem : SyncEntity
@@ -74,7 +80,7 @@ public sealed class Meta
 
     public long Seq { get; set; }
 
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
 
     /// <summary>
     /// The last clock the server stamped on an edit that came through REST (which carries no client clock), as a

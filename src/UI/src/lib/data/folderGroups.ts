@@ -1,3 +1,4 @@
+import { compareRanked } from './rank';
 import type { FolderDto, ListDto } from './types';
 
 export interface FolderGroup {
@@ -6,23 +7,20 @@ export interface FolderGroup {
 }
 
 export interface Grouped {
-  /** Folders by name, each with its lists by name (a folder with no lists is still shown). */
+  /** Folders in their order, each with its lists in theirs (a folder with no lists is still shown). */
   groups: FolderGroup[];
-  /** Lists in no folder, by name. This includes lists whose folder was deleted (their stored folder id is stale). */
+  /** Lists in no folder, in their order. This includes lists whose folder was deleted (their stored folder id is stale). */
   loose: ListDto[];
 }
 
-const byName = <T extends { name: string; id: string }>(a: T, b: T) =>
-  a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-
-/** The sidebar's order: folders by name with their lists, then the lists that are in no folder (docs/design.md section 5). */
+/** The sidebar's order: folders with their lists, then the lists that are in no folder (docs/design.md section 5). Each group is in the order the person set by hand; whatever they never placed follows, by name. */
 export function groupLists(folders: FolderDto[], lists: ListDto[]): Grouped {
   const known = new Set(folders.map((f) => f.id));
-  const groups = [...folders].sort(byName).map((folder) => ({
+  const groups = [...folders].sort(compareRanked).map((folder) => ({
     folder,
-    lists: lists.filter((l) => l.folderId === folder.id).sort(byName),
+    lists: lists.filter((l) => l.folderId === folder.id).sort(compareRanked),
   }));
-  const loose = lists.filter((l) => l.folderId === null || !known.has(l.folderId)).sort(byName);
+  const loose = lists.filter((l) => l.folderId === null || !known.has(l.folderId)).sort(compareRanked);
   return { groups, loose };
 }
 

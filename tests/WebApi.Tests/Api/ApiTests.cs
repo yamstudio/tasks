@@ -120,6 +120,36 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_folder_and_a_list_can_be_ranked_and_unranked_and_the_rank_survives_other_edits()
+    {
+        var folder = await NewFolderAsync("Ranked");
+        var list = (await SendAsync(HttpMethod.Post, "/api/lists", """{"name":"Ranked list"}""", HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, (await ListAsync(list)).GetProperty("rank").ValueKind); // never placed by hand
+
+        var folderRanked = await SendAsync(HttpMethod.Patch, $"/api/folders/{folder}", """{"rank":"V"}""", HttpStatusCode.OK);
+        var listRanked = await SendAsync(HttpMethod.Patch, $"/api/lists/{list}", """{"rank":"k"}""", HttpStatusCode.OK);
+        Assert.Equal("V", folderRanked.GetProperty("rank").GetString());
+        Assert.Equal("k", listRanked.GetProperty("rank").GetString());
+
+        var renamed = await SendAsync(HttpMethod.Patch, $"/api/lists/{list}", """{"name":"Renamed"}""", HttpStatusCode.OK);
+        Assert.Equal("k", renamed.GetProperty("rank").GetString()); // absent: untouched
+
+        var cleared = await SendAsync(HttpMethod.Patch, $"/api/lists/{list}", """{"rank":null}""", HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("rank").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("a b")]
+    [InlineData("")]
+    [InlineData("é")]
+    public async Task A_rank_must_be_plain_letters_and_digits(string rank)
+    {
+        var list = (await SendAsync(HttpMethod.Post, "/api/lists", """{"name":"Strict"}""", HttpStatusCode.Created)).GetProperty("id").GetGuid();
+
+        await SendAsync(HttpMethod.Patch, $"/api/lists/{list}", $$"""{"rank":"{{rank}}"}""", HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task A_list_can_join_a_folder_move_to_another_and_leave()
     {
         var home = await NewFolderAsync("Home");
