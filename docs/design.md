@@ -152,17 +152,20 @@ A database is not a backup: the cheap tiers have short point-in-time restore, an
 - **Dev:** WSL2 (Arch), zsh. A Podman SQL Server container managed by `scripts/dev-db.zsh`; the API refuses non-local databases at startup unless running in the real environment.
 - **Production:** App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release; merging does not deploy. No cloud credentials stored in GitHub (OIDC).
 
-Planned layout (not created yet):
+Layout:
 
 ```
 README.md  CLAUDE.md
-docs/            design.md  sync.md  import.md  (later: releasing, migrations)
-scripts/         export-todo.zsh  dev-db.zsh  dev-api.zsh  ...
+docs/            design  sync  import  releasing  identities  migrations
+infra/           Terraform: identity/ (laptop) and the app layer (CI, after approval)
+scripts/         export-todo  convert-export  dev-db  dev-api  publish-wasm  test-wasm  check-no-data ...
 src/Core/        sync and domain rules (C#, no I/O)
-src/WebApi/      ASP.NET Core API, EF Core, migrations
-src/Importer/    reads the export, writes the database
-src/UI/          Svelte PWA
-tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
+src/Wasm/        the Core compiled to WebAssembly (NetWasm) for the browser
+src/WebApi/      ASP.NET Core API, EF Core, migrations, openapi.json
+src/Importer/    reads the converted export, writes the database
+src/UI/          Svelte PWA (offline layer in src/lib/sync)
+tests/           Core.Tests  WebApi.Tests  vectors/ (shared by C# and WASM)  wasm/  *.test.zsh
+.github/         workflows (ci, deploy, infra-plan, verify-prod-db) and composite actions
 ```
 
 ## 12. Testing and CI
@@ -171,8 +174,8 @@ tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
 - **Core:** pure unit tests, including property-style tests (any order of delivery converges) and a fault-injecting fake server (dropped responses, duplicates, reordering, two devices).
 - **API:** integration tests against a real SQL Server container and the real migrations, one fresh database per run.
 - **Importer:** synthetic export fixtures shaped like the Graph payloads. No real data in fixtures, ever.
-- **UI:** pure logic is unit tested; rendered behavior is checked by hand with screenshots at phone and desktop widths.
-- **CI** on every PR: build with warnings as errors, format check, tests, type check, lint. The check names get added to `master` protection when the first workflow exists.
+- **UI:** pure logic and the store are unit tested (Vitest); rendered behavior is covered by Playwright end-to-end tests against a scratch database at desktop and phone-emulation widths (Chromium; WebKit and real iOS are not covered, so iOS-specific changes get a manual check on a phone). Look at the result with a screenshot for visual changes.
+- **CI** on every PR and push to `master`: the `shell`, `terraform`, `dotnet` and `ui` jobs (build with warnings as errors, format check, tests, type check, lint, e2e). Those four are the required checks.
 
 ## 13. Delivery plan
 
@@ -180,10 +183,10 @@ tests/           Core.Tests  WebApi.Tests  (UI tests live with the UI)
 |---|---|---|
 | 0 | Context, design, guardrails, CI, identity layer | **Done** |
 | 1 | Export script and report | **Done 2026-12-03** (one-time, raw JSON kept outside the repo) |
-| 2 | Schema, importer, core, REST API | Sync-ready model from day one |
-| 3 | PWA (online-first), deploy, cut over | Replaces To Do for daily use |
-| 4 | WASM spike, then the offline layer | Spike done; the offline layer is built and tested in a browser (see `sync.md` section 13); the iOS check is the open item |
-| 5 | Backup job | Could move earlier; cheap |
+| 2 | Schema, importer, core, REST API | **Done** (sync-ready model from day one) |
+| 3 | PWA (online-first), deploy, cut over | PWA and deploy **done** (v0.1.0, 2026-12-04); the cutover (production import) is the owner's step |
+| 4 | WASM spike, then the offline layer | **Done**: spike, offline layer (`sync.md` section 13) and the iOS check on the live site (2026-12-04) |
+| 5 | Backup job | **Open**; required before the production import |
 | 6 | zsh CLI | Thin API client, last |
 
 Cutover: freeze To Do edits, take a final export, run an incremental import (idempotent through `ImportMap`), verify counts, then switch.
@@ -205,8 +208,8 @@ Resolved by the first export (2026-12-03), in general terms: notes are plain tex
 1. ~~Linked resources~~ Decided: not imported. ~~`Step`~~ Decided: built before the importer. (No open importer questions remain.)
 2. ~~Marking migration-day creation times~~ Decided: import as is, no flag.
 3. ~~Edit versus delete conflict rule~~ Decided 2026-12-04: the greatest clock decides (`sync.md` section 3).
-4. App Service tier; whether the free Azure SQL offer is still available and suitable.
+4. ~~App Service tier; Azure SQL tier~~ Decided: Azure SQL Basic, App Service Linux B1.
 5. Backup destination and retention.
-6. Sign-in behavior inside an installed iOS web app (spike).
-7. Size and load time of the WASM runtime on the phone (spike).
+6. ~~Sign-in behavior inside an installed iOS web app~~ Checked on the live site, 2026-12-04: works.
+7. ~~Size and load time of the WASM runtime on the phone~~ Spike done; decided (accepted risk) to ship the C# core as WebAssembly with a TypeScript fallback (`sync.md` section 8).
 8. Name and shape of the CLI command (alias to be decided).

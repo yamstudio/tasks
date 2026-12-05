@@ -43,3 +43,7 @@ playwright-report/
 
 # The WebAssembly core, copied from its publish output by `npm run wasm`
 src/UI/public/core/
+
+# Test run output and scratch experiments
+TestResults/
+spikes/

@@ -1,8 +1,26 @@
 version: 2
 updates:
-  # Keeps pinned GitHub Actions current. NuGet, npm and Terraform versions are bumped by hand on purpose (newest that
-  # works; infra changes are approval-gated).
+  # Weekly, minor and patch bumps grouped into one pull request per ecosystem so they stay reviewable; majors come
+  # separately. Terraform changes still pause for approval at release time (docs/releasing.md).
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /src/UI
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: terraform
+    directories: [/infra, /infra/identity]
     schedule:
       interval: weekly
