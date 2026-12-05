@@ -157,7 +157,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.ServerClock).HasMaxLength(64).HasDefaultValue("");
-            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 3 });
+            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = Data.Meta.CurrentSchemaVersion });
         });
 
         modelBuilder.Entity<AppliedOp>(e =>

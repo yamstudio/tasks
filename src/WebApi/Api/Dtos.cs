@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Linq.Expressions;
 using System.Text.Json.Serialization;
 
 using YamStudio.Theseus.Core.Sync;
@@ -8,7 +9,13 @@ namespace YamStudio.Theseus.WebApi.Api;
 
 public sealed record FolderDto(Guid Id, string Name, string? Rank, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static FolderDto From(Folder f) => new(f.Id, f.Name, f.Rank, f.CreatedAt, f.UpdatedAt);
+    /// <summary>The columns a read needs, as a query projection (the database returns only these, not the whole row).</summary>
+    public static readonly Expression<Func<Folder, FolderDto>> Projection =
+        f => new FolderDto(f.Id, f.Name, f.Rank, f.CreatedAt, f.UpdatedAt);
+
+    private static readonly Func<Folder, FolderDto> Compiled = Projection.Compile();
+
+    public static FolderDto From(Folder f) => Compiled(f);
 }
 
 /// <summary>
@@ -17,7 +24,13 @@ public sealed record FolderDto(Guid Id, string Name, string? Rank, DateTime Crea
 /// </summary>
 public sealed record ListDto(Guid Id, string Name, Guid? FolderId, string? Rank, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static ListDto From(TaskList l) => new(l.Id, l.Name, l.FolderId, l.Rank, l.CreatedAt, l.UpdatedAt);
+    /// <summary>The columns a read needs, as a query projection (the database returns only these, not the whole row).</summary>
+    public static readonly Expression<Func<TaskList, ListDto>> Projection =
+        l => new ListDto(l.Id, l.Name, l.FolderId, l.Rank, l.CreatedAt, l.UpdatedAt);
+
+    private static readonly Func<TaskList, ListDto> Compiled = Projection.Compile();
+
+    public static ListDto From(TaskList l) => Compiled(l);
 }
 
 public sealed record TaskDto(
@@ -31,12 +44,24 @@ public sealed record TaskDto(
     DateTime CreatedAt,
     DateTime UpdatedAt)
 {
-    public static TaskDto From(TaskItem t) => new(t.Id, t.ListId, t.Title, t.Notes, t.DueDate, t.Starred, t.CompletedAt, t.CreatedAt, t.UpdatedAt);
+    /// <summary>The columns a read needs, as a query projection (the database returns only these, not the whole row).</summary>
+    public static readonly Expression<Func<TaskItem, TaskDto>> Projection =
+        t => new TaskDto(t.Id, t.ListId, t.Title, t.Notes, t.DueDate, t.Starred, t.CompletedAt, t.CreatedAt, t.UpdatedAt);
+
+    private static readonly Func<TaskItem, TaskDto> Compiled = Projection.Compile();
+
+    public static TaskDto From(TaskItem t) => Compiled(t);
 }
 
 public sealed record StepDto(Guid Id, Guid TaskId, string Title, DateTime? CompletedAt, DateTime CreatedAt, DateTime UpdatedAt)
 {
-    public static StepDto From(TaskStep s) => new(s.Id, s.TaskId, s.Title, s.CompletedAt, s.CreatedAt, s.UpdatedAt);
+    /// <summary>The columns a read needs, as a query projection (the database returns only these, not the whole row).</summary>
+    public static readonly Expression<Func<TaskStep, StepDto>> Projection =
+        s => new StepDto(s.Id, s.TaskId, s.Title, s.CompletedAt, s.CreatedAt, s.UpdatedAt);
+
+    private static readonly Func<TaskStep, StepDto> Compiled = Projection.Compile();
+
+    public static StepDto From(TaskStep s) => Compiled(s);
 }
 
 /// <summary>One page of tasks. Open tasks come first, then completed ones, newest completion first.</summary>
