@@ -46,6 +46,25 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
         }
     }
 
+    /// <summary>
+    /// Runs a unit of work in a serialized write transaction under the context's execution strategy: if Azure SQL reports a
+    /// transient error the whole unit runs again from the start on a clean change tracker, so <paramref name="work"/> must
+    /// hold no state outside the context and must commit the transaction itself.
+    /// </summary>
+    public Task<TResult> InSerializedWriteAsync<TResult>(
+        Func<IDbContextTransaction, CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return Database.CreateExecutionStrategy().ExecuteAsync(
+            async token =>
+            {
+                ChangeTracker.Clear();
+                await using var transaction = await BeginSerializedWriteAsync(token);
+                return await work(transaction, token);
+            },
+            cancellationToken);
+    }
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var changed = ChangeTracker.Entries<SyncEntity>()

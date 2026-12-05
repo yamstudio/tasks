@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using YamStudio.Theseus.Core.Sync;
 using YamStudio.Theseus.WebApi.Data;
@@ -28,7 +29,7 @@ public static class SyncEndpoint
     {
         ArgumentNullException.ThrowIfNull(app);
         app.MapPost("/api/sync", async Task<Results<Ok<SyncResponse>, ProblemHttpResult>> (
-            SyncRequest body, TasksDbContext db, TimeProvider time, CancellationToken ct) =>
+            SyncRequest body, TasksDbContext db, TimeProvider time, ILoggerFactory loggers, CancellationToken ct) =>
         {
             if (body.DeviceId == Guid.Empty || body.DeviceId == EntityWriter.ServerDevice)
             {
@@ -43,13 +44,21 @@ public static class SyncEndpoint
             var results = body.Ops.Count == 0 ? [] : await ApplyAsync(db, time, body, ct);
             var (changes, cursor, hasMore) = await PullAsync(db, body.Cursor, ct);
             var schema = await db.Meta.AsNoTracking().Select(m => m.SchemaVersion).SingleAsync(ct);
+
+            // Counts only: what was sent and what the server decided never goes into a log.
+            var rejected = results.Count(r => r.Status == "Rejected");
+            var log = loggers.CreateLogger("Sync");
+            SyncLog.Synced(log, body.Ops.Count, rejected, changes.Count, hasMore);
             return TypedResults.Ok(new SyncResponse(schema, results, changes, cursor, hasMore));
         }).WithTags("Sync");
     }
 
-    private static async Task<List<SyncOpResult>> ApplyAsync(TasksDbContext db, TimeProvider time, SyncRequest body, CancellationToken ct)
+    private static Task<List<SyncOpResult>> ApplyAsync(TasksDbContext db, TimeProvider time, SyncRequest body, CancellationToken ct) =>
+        db.InSerializedWriteAsync((transaction, token) => ApplyOnceAsync(db, time, body, transaction, token), ct);
+
+    private static async Task<List<SyncOpResult>> ApplyOnceAsync(
+        TasksDbContext db, TimeProvider time, SyncRequest body, IDbContextTransaction transaction, CancellationToken ct)
     {
-        await using var transaction = await db.BeginSerializedWriteAsync(ct);
         var now = new ApplyContext(time.GetUtcNow().ToUnixTimeMilliseconds());
 
         var parsed = body.Ops.Select(Parse).ToList();
@@ -195,4 +204,10 @@ public static class SyncEndpoint
         using var document = JsonDocument.Parse(SyncJson.WriteState(state));
         return document.RootElement.Clone();
     }
+}
+
+internal static partial class SyncLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sync: {Ops} operations received, {Rejected} rejected, {Changes} changes returned, more: {HasMore}.")]
+    public static partial void Synced(ILogger logger, int ops, int rejected, int changes, bool hasMore);
 }

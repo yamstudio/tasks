@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using YamStudio.Theseus.Core.Sync;
 using YamStudio.Theseus.WebApi.Data;
@@ -39,10 +40,13 @@ public sealed class EntityWriter(TasksDbContext db, TimeProvider time)
     public Task<WriteResult> DeleteAsync(EntityKind kind, Guid id, CancellationToken cancellationToken) =>
         RunAsync(kind, id, ImmutableDictionary<Field, FieldValue>.Empty, create: false, delete: true, cancellationToken);
 
-    private async Task<WriteResult> RunAsync(
-        EntityKind kind, Guid id, ImmutableDictionary<Field, FieldValue> values, bool create, bool delete, CancellationToken cancellationToken)
+    private Task<WriteResult> RunAsync(
+        EntityKind kind, Guid id, ImmutableDictionary<Field, FieldValue> values, bool create, bool delete, CancellationToken cancellationToken) =>
+        db.InSerializedWriteAsync((transaction, token) => RunOnceAsync(transaction, kind, id, values, create, delete, token), cancellationToken);
+
+    private async Task<WriteResult> RunOnceAsync(
+        IDbContextTransaction transaction, EntityKind kind, Guid id, ImmutableDictionary<Field, FieldValue> values, bool create, bool delete, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.BeginSerializedWriteAsync(cancellationToken);
         var meta = await db.Meta.SingleAsync(cancellationToken); // read after the lock is held, so it is current
 
         SyncEntity? row = null;

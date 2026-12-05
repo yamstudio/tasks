@@ -13,7 +13,10 @@ var connectionString = builder.Configuration["TASKS_DB_CONNECTION"]
 // A remote database is reachable only from the real host (App Service sets WEBSITE_SITE_NAME) or when a person opts in for
 // one command (the release's migration step). The ASP.NET environment name is not used: it defaults to Production.
 DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllowed(builder.Configuration));
-builder.Services.AddDbContext<TasksDbContext>(o => o.UseSqlServer(connectionString));
+// Azure SQL answers now and then with a transient error (a failover, throttling): retry those. A retry re-runs a whole
+// unit of work, so every write goes through TasksDbContext.InSerializedWriteAsync (a manual transaction cannot be retried
+// by itself).
+builder.Services.AddDbContext<TasksDbContext>(o => o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<EntityWriter>();
 builder.Services.AddProblemDetails();
@@ -21,6 +24,13 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(o => o.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_1);
 
 var app = builder.Build();
+
+// An exception nobody handles becomes a logged 500 with a problem body (never the exception text), and an empty 4xx/5xx
+// gets one too, so the clients always see the same error shape.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseHsts(); // not sent to localhost
+app.UseHardening();
 
 // The built UI is published next to the app in a `static` folder (absent in development, where Vite serves it).
 var staticRoot = builder.Configuration["TASKS_UI_ROOT"] ?? Path.Combine(AppContext.BaseDirectory, "static");
