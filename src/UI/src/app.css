@@ -124,3 +124,35 @@ textarea {
     transition: none !important;
   }
 }
+
+/* Drag to reorder (src/lib/sortable.ts): the grip that starts a drag, the row being carried, and the rows sliding aside. */
+.grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  align-self: stretch;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none; /* a drag on the grip must not scroll the drawer */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-dragging] {
+  position: relative;
+  z-index: 20;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: none;
+  cursor: grabbing;
+}
+[data-shifting] {
+  transition: transform 0.14s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-shifting] {
+    transition: none;
+  }
+}

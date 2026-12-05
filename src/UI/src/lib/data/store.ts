@@ -1,7 +1,7 @@
 import type { Api } from './api';
 import { firstList, groupLists } from './folderGroups';
 import { describeError, isNotFound } from './httpApi';
-import { canMove as canMoveRanked, planMove, type Move } from './rank';
+import { canMove as canMoveRanked, planMove, planPlace, type Move, type RankChange } from './rank';
 import { upsertSorted } from './taskOrder';
 import type {
   FolderDto,
@@ -110,6 +110,33 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     const { groups, loose } = groupLists(state.folders, state.lists);
     return [...groups.map((g) => g.lists), loose].find((group) => group.some((l) => l.id === id));
   };
+
+  async function writeFolderRanks(changes: RankChange[]) {
+    try {
+      for (const change of changes) {
+        const saved = await api.patchFolder(change.id, { rank: change.rank });
+        listsRev++;
+        set({ folders: sortedByName(state.folders.map((f) => (f.id === change.id ? saved : f))) });
+      }
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  /** Writes the new keys, one edit per list; `moved` also puts that list in its new folder, in its own edit. */
+  async function writeListChanges(changes: RankChange[], moved?: { id: string; folderId: string | null }) {
+    const edits = new Map<string, PatchListRequest>(changes.map((c) => [c.id, { rank: c.rank }]));
+    if (moved) edits.set(moved.id, { ...edits.get(moved.id), folderId: moved.folderId });
+    try {
+      for (const [id, patch] of edits) {
+        const saved = await api.patchList(id, patch);
+        listsRev++;
+        set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
+      }
+    } catch (error) {
+      fail(error);
+    }
+  }
 
   function set(change: Partial<AppState>) {
     state = { ...state, ...change };
@@ -543,30 +570,35 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
 
     /** Moves a folder up, down, to the top or to the bottom among the folders. */
     async moveFolderTo(id: string, move: Move) {
-      const changes = planMove(folderOrder(), id, move);
-      try {
-        for (const change of changes) {
-          const saved = await api.patchFolder(change.id, { rank: change.rank });
-          listsRev++;
-          set({ folders: sortedByName(state.folders.map((f) => (f.id === change.id ? saved : f))) });
-        }
-      } catch (error) {
-        fail(error);
-      }
+      await writeFolderRanks(planMove(folderOrder(), id, move));
     },
 
     /** Moves a list up, down, to the top or to the bottom among the lists in the same folder (or outside any). */
     async moveListTo(id: string, move: Move) {
-      const changes = planMove(listGroupOf(id) ?? [], id, move);
-      try {
-        for (const change of changes) {
-          const saved = await api.patchList(change.id, { rank: change.rank });
-          listsRev++;
-          set({ lists: sortedByName(state.lists.map((l) => (l.id === change.id ? saved : l))) });
-        }
-      } catch (error) {
-        fail(error);
-      }
+      await writeListChanges(planMove(listGroupOf(id) ?? [], id, move));
+    },
+
+    /** Puts a folder at `index` among the folders (what dropping it there means). */
+    async placeFolder(id: string, index: number) {
+      const folder = state.folders.find((f) => f.id === id);
+      if (folder) await writeFolderRanks(planPlace(folderOrder(), folder, index));
+    },
+
+    /**
+     * Puts a list at `index` among the lists of `folderId` (null: outside any folder). Dropping it where it already
+     * is does nothing; dropping it into another folder changes its folder and its place in one edit.
+     */
+    async placeList(id: string, folderId: string | null, index: number) {
+      const list = state.lists.find((l) => l.id === id);
+      if (!list) return;
+      const current = state.folders.some((f) => f.id === list.folderId) ? list.folderId : null;
+      const { groups, loose } = groupLists(state.folders, state.lists);
+      const destination =
+        folderId === null ? loose : (groups.find((g) => g.folder.id === folderId)?.lists ?? []);
+      await writeListChanges(
+        planPlace(destination, list, index),
+        current === folderId ? undefined : { id, folderId },
+      );
     },
 
     async createFolder(name: string) {

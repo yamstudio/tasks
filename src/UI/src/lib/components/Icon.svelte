@@ -11,7 +11,8 @@
     | 'plus'
     | 'back'
     | 'search'
-    | 'more';
+    | 'more'
+    | 'grip';
 
   let { name, size = 22 }: { name: Name; size?: number } = $props();
 </script>
@@ -55,6 +56,13 @@
     <circle cx="5.5" cy="12" r="1.4" fill="currentColor" />
     <circle cx="12" cy="12" r="1.4" fill="currentColor" />
     <circle cx="18.5" cy="12" r="1.4" fill="currentColor" />
+  {:else if name === 'grip'}
+    <circle cx="9" cy="6" r="1.3" fill="currentColor" />
+    <circle cx="15" cy="6" r="1.3" fill="currentColor" />
+    <circle cx="9" cy="12" r="1.3" fill="currentColor" />
+    <circle cx="15" cy="12" r="1.3" fill="currentColor" />
+    <circle cx="9" cy="18" r="1.3" fill="currentColor" />
+    <circle cx="15" cy="18" r="1.3" fill="currentColor" />
   {:else if name === 'search'}
     <circle cx="11" cy="11" r="6.5" />
     <path d="M16 16l4.5 4.5" />

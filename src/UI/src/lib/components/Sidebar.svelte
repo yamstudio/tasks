@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, store } from '../app.svelte';
   import { groupLists } from '../data/folderGroups';
+  import { sortable } from '../sortable';
   import type { ListDto } from '../data/types';
   import FolderRow from './FolderRow.svelte';
   import Icon from './Icon.svelte';
@@ -39,7 +40,7 @@
 </script>
 
 {#snippet item(list: ListDto)}
-  <li>
+  <li data-sort-id={list.id}>
     <button
       type="button"
       class="list"
@@ -51,30 +52,55 @@
     >
       {list.name}
     </button>
+    <span class="grip" data-list-grip aria-hidden="true"><Icon name="grip" size={18} /></span>
   </li>
 {/snippet}
 
 <nav aria-label="Lists">
-  {#each grouped.groups as group (group.folder.id)}
-    <FolderRow
-      folder={group.folder}
-      expanded={isOpen(group)}
-      ontoggle={() => (toggled[group.folder.id] = !isOpen(group))}
-      onrename={(next) => store.renameFolder(group.folder.id, next)}
-      ondelete={() => store.deleteFolder(group.folder.id)}
-      canMove={(move) => store.canMoveFolder(group.folder.id, move)}
-      onmove={(move) => store.moveFolderTo(group.folder.id, move)}
-    />
-    {#if isOpen(group)}
-      <ul class="in-folder">
-        {#each group.lists as list (list.id)}
-          {@render item(list)}
-        {/each}
-      </ul>
-    {/if}
-  {/each}
+  <div
+    class="folders"
+    {@attach sortable({
+      item: '[data-sort-id]',
+      handle: '[data-folder-grip]',
+      onplace: (id, index) => void store.placeFolder(id, index),
+    })}
+  >
+    {#each grouped.groups as group (group.folder.id)}
+      <div class="group" data-sort-id={group.folder.id}>
+        <FolderRow
+          folder={group.folder}
+          expanded={isOpen(group)}
+          ontoggle={() => (toggled[group.folder.id] = !isOpen(group))}
+          onrename={(next) => store.renameFolder(group.folder.id, next)}
+          ondelete={() => store.deleteFolder(group.folder.id)}
+          canMove={(move) => store.canMoveFolder(group.folder.id, move)}
+          onmove={(move) => store.moveFolderTo(group.folder.id, move)}
+        />
+        {#if isOpen(group)}
+          <ul
+            class="in-folder"
+            {@attach sortable({
+              item: '[data-sort-id]',
+              handle: '[data-list-grip]',
+              onplace: (id, index) => void store.placeList(id, group.folder.id, index),
+            })}
+          >
+            {#each group.lists as list (list.id)}
+              {@render item(list)}
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/each}
+  </div>
 
-  <ul>
+  <ul
+    {@attach sortable({
+      item: '[data-sort-id]',
+      handle: '[data-list-grip]',
+      onplace: (id, index) => void store.placeList(id, null, index),
+    })}
+  >
     {#each grouped.loose as list (list.id)}
       {@render item(list)}
     {/each}
@@ -107,8 +133,13 @@
   .in-folder {
     margin-left: 0.9rem;
   }
+  li {
+    display: flex;
+    align-items: stretch;
+  }
   .list {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     padding: 0.7rem 0.9rem;
     border-radius: 0.8rem;
     text-align: left;

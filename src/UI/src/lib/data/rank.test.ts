@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMove, compareRanked, planMove, rankBetween, spreadRanks, type Ranked } from './rank';
+import { canMove, compareRanked, planMove, planPlace, rankBetween, spreadRanks, type Ranked } from './rank';
 
 const DIGITS = /^[0-9A-Za-z]+$/;
 
@@ -178,5 +178,65 @@ describe('canMove', () => {
     expect(canMove(group, 'a', 'down')).toBe(true);
     expect(canMove(group, 'b', 'bottom')).toBe(false);
     expect(canMove(group, 'b', 'top')).toBe(true);
+  });
+});
+
+describe('planPlace', () => {
+  const group = (): Ranked[] => [
+    { id: 'a', rank: 'F' },
+    { id: 'b', rank: 'M' },
+    { id: 'c', rank: 'T' },
+    { id: 'd', rank: 'g' },
+  ];
+
+  it('puts an item at any position, changing only that item when the neighbours have keys', () => {
+    for (let to = 0; to < 4; to++) {
+      for (const id of ['a', 'b', 'c', 'd']) {
+        const moving = group().find((x) => x.id === id)!;
+        const changes = planPlace(group(), moving, to);
+        const expected = group()
+          .filter((x) => x.id !== id)
+          .map((x) => x.id);
+        expected.splice(to, 0, id);
+        if (group().findIndex((x) => x.id === id) === to) {
+          expect(changes).toEqual([]);
+        } else {
+          expect(changes).toHaveLength(1);
+          expect(apply(group(), changes)).toEqual(expected);
+        }
+      }
+    }
+  });
+
+  it('clamps a position past either end', () => {
+    const a = group()[0]!;
+    expect(apply(group(), planPlace(group(), a, 99))).toEqual(['b', 'c', 'd', 'a']);
+    const d = group()[3]!;
+    expect(apply(group(), planPlace(group(), d, -5))).toEqual(['d', 'a', 'b', 'c']);
+  });
+
+  it('places an item that comes from another group, whatever key it had there', () => {
+    const outsider: Ranked = { id: 'x', rank: 'Z' };
+
+    expect(apply([...group(), outsider], planPlace(group(), outsider, 1))).toEqual(['a', 'x', 'b', 'c', 'd']);
+    expect(apply([...group(), outsider], planPlace(group(), outsider, 0))).toEqual(['x', 'a', 'b', 'c', 'd']);
+  });
+
+  it('places an item into an empty group', () => {
+    const changes = planPlace([], { id: 'x', rank: null }, 0);
+
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.id).toBe('x');
+  });
+
+  it('keys the whole group when a neighbour has no key', () => {
+    const mixed: Ranked[] = [
+      { id: 'a', rank: 'F' },
+      { id: 'b', rank: null },
+    ];
+    const changes = planPlace(mixed, { id: 'x', rank: null }, 1);
+
+    expect(changes.map((c) => c.id)).toEqual(expect.arrayContaining(['b', 'x'])); // the unkeyed ones get keys
+    expect(apply([...mixed, { id: 'x', rank: null }], changes)).toEqual(['a', 'x', 'b']);
   });
 });
