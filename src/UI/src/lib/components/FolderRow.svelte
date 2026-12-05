@@ -75,6 +75,7 @@
           { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
         ]}
       />
+      <span class="grip" data-folder-grip aria-hidden="true"><Icon name="grip" size={18} /></span>
     {/if}
   {/if}
 </div>

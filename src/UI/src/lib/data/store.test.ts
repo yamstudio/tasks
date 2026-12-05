@@ -639,4 +639,62 @@ describe('manual order', () => {
     expect(store.getState().error).toBe("Can't reach the server.");
     expect(looseNames(store)).toEqual(['Home', 'Work']);
   });
+
+  it('places a list at a position, and does nothing when it is dropped where it was', async () => {
+    const { fake, store } = setup(); // Home, Work
+    fake.seedList('Chores');
+    await store.init(null);
+    const byName = (name: string) => store.getState().lists.find((l) => l.name === name)!;
+    expect(looseNames(store)).toEqual(['Chores', 'Home', 'Work']);
+
+    await store.placeList(byName('Work').id, null, 1);
+    expect(looseNames(store)).toEqual(['Chores', 'Work', 'Home']);
+
+    fake.calls.length = 0;
+    await store.placeList(byName('Work').id, null, 1);
+    expect(fake.calls.filter((c) => c === 'patchList')).toHaveLength(0);
+  });
+
+  it('places a folder at a position among the folders', async () => {
+    const { fake, store } = setup();
+    fake.seedFolder('Alpha', 'F');
+    fake.seedFolder('Beta', 'M');
+    const gamma = fake.seedFolder('Gamma', 'T');
+    await store.init(null);
+
+    await store.placeFolder(gamma.id, 0);
+
+    expect(
+      groupLists(store.getState().folders, store.getState().lists).groups.map((g) => g.folder.name),
+    ).toEqual(['Gamma', 'Alpha', 'Beta']);
+  });
+
+  it('places a list into another folder at a position, in one edit for that list', async () => {
+    const { fake, store } = setup(); // Home, Work loose
+    const folder = fake.seedFolder('Archive');
+    fake.seedList('First', folder.id, 'F');
+    fake.seedList('Second', folder.id, 'T');
+    await store.init(null);
+    const home = store.getState().lists.find((l) => l.name === 'Home')!;
+    fake.calls.length = 0;
+
+    await store.placeList(home.id, folder.id, 1);
+
+    const group = groupLists(store.getState().folders, store.getState().lists).groups[0]!;
+    expect(group.lists.map((l) => l.name)).toEqual(['First', 'Home', 'Second']);
+    expect(looseNames(store)).toEqual(['Work']);
+    expect(fake.calls.filter((c) => c === 'patchList')).toHaveLength(1);
+  });
+
+  it('takes a list out of its folder to a position among the loose lists', async () => {
+    const { fake, store } = setup();
+    const folder = fake.seedFolder('Archive');
+    const kept = fake.seedList('Kept', folder.id, 'F');
+    await store.init(null);
+
+    await store.placeList(kept.id, null, 0);
+
+    expect(looseNames(store)).toEqual(['Kept', 'Home', 'Work']);
+    expect(store.getState().lists.find((l) => l.id === kept.id)?.folderId).toBeNull();
+  });
 });

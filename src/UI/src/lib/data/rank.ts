@@ -70,25 +70,42 @@ function targetIndex(group: Ranked[], id: string, move: Move): number | null {
 
 export const canMove = (group: Ranked[], id: string, move: Move) => targetIndex(group, id, move) !== null;
 
+export interface RankChange {
+  id: string;
+  rank: string;
+}
+
 /**
- * The key changes that perform `move` for `id` in `group` (display order): usually just the one item. If a neighbour
- * has no key yet (a group nobody has ordered), or keys have grown long, the whole group gets fresh keys in the new
- * order, once. Returns an empty list when the move does nothing.
+ * The key changes that put `moving` at position `index` among the others in `group` (display order; `moving` may be
+ * in it already or come from another group, which is what dropping into a different folder will be). Usually just the
+ * moved item changes. If a neighbour has no key yet (a group nobody has ordered), or keys have grown long, the whole
+ * group gets fresh keys in the new order, once. Returns an empty list when the item is already there.
  */
-export function planMove(group: Ranked[], id: string, move: Move): { id: string; rank: string }[] {
-  const to = targetIndex(group, id, move);
-  if (to === null) return [];
-  const order = group.filter((x) => x.id !== id);
-  const moved = group.find((x) => x.id === id)!;
-  order.splice(to, 0, moved);
+export function planPlace(group: Ranked[], moving: Ranked, index: number): RankChange[] {
+  const rest = group.filter((x) => x.id !== moving.id);
+  const to = Math.min(Math.max(index, 0), rest.length);
+  if (group.findIndex((x) => x.id === moving.id) === to) return [];
+  const order = [...rest.slice(0, to), moving, ...rest.slice(to)];
 
   const before = order[to - 1]?.rank;
   const after = order[to + 1]?.rank;
   const neighboursKeyed = (to === 0 || before != null) && (to === order.length - 1 || after != null);
   if (neighboursKeyed) {
     const rank = rankBetween(before ?? null, after ?? null);
-    if (rank.length <= MAX_KEY) return [{ id, rank }];
+    if (rank.length <= MAX_KEY) return [{ id: moving.id, rank }];
   }
   const fresh = spreadRanks(order.length);
   return order.map((x, i) => ({ id: x.id, rank: fresh[i]! })).filter((c, i) => order[i]!.rank !== c.rank);
+}
+
+/** `planPlace` for the menu's moves: to the top, up one, down one, to the bottom. */
+export function planMove(group: Ranked[], id: string, move: Move): RankChange[] {
+  const to = targetIndex(group, id, move);
+  return to === null
+    ? []
+    : planPlace(
+        group,
+        group.find((x) => x.id === id)!,
+        to,
+      );
 }

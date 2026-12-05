@@ -28,7 +28,8 @@ export const unique = (label: string) => `${label} ${Math.random().toString(36).
 
 export async function openLists(page: Page) {
   const menu = page.getByRole('button', { name: 'Lists', exact: true });
-  if (await menu.isVisible()) await menu.click(); // phone: the lists live in a drawer
+  // Phone: the lists live in a drawer. If it is already open it covers the button, so leave it be.
+  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
 }
 
 export async function createList(page: Page, name: string) {

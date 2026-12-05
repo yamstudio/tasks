@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import {
   addTask,
@@ -334,4 +334,116 @@ test('folders and lists can be put in any order, and the order survives a reload
   await page.reload();
   expect(await position(later!)).toBeLessThan(await position(earlier!));
   expect(await position(secondList)).toBeLessThan(await position(firstList));
+});
+
+async function dragIntoNewOrder(page: Page, pointer: 'mouse' | 'touch' = 'mouse') {
+  const folders = [unique('Folder a'), unique('Folder b')];
+  const lists = [unique('Zulu a'), unique('Zulu b'), unique('Zulu c')]; // by name these come last, in this order
+  for (const name of folders) await createFolder(page, name);
+  for (const name of lists) await createList(page, name);
+  await openLists(page);
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+
+  const order = async () => (await nav.getByRole('button').allInnerTexts()).map((t) => t.trim());
+  const indexOf = async (name: string) => (await order()).indexOf(name);
+
+  /** Presses on a grip, drags to the edge of the target row and lets go, like a finger or a mouse would. */
+  async function drag(grip: Locator, target: Locator, edge: 'above' | 'below') {
+    await grip.hover(); // waits until the drawer has finished sliding in, so the positions below are the real ones
+    const from = (await grip.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    const x = from.x + from.width / 2;
+    const startY = from.y + from.height / 2;
+    const endY = edge === 'above' ? to.y + 3 : to.y + to.height - 3;
+    const path = [...Array(8)].map((_, i) => startY + ((endY - startY) * (i + 1)) / 8);
+    if (pointer === 'mouse') {
+      await page.mouse.move(x, startY);
+      await page.mouse.down();
+      for (const y of path) await page.mouse.move(x, y);
+      await page.mouse.up();
+      return;
+    }
+    // A real touch: with the grip's `touch-action: none` the browser keeps sending the drag to the page instead of
+    // starting to scroll the drawer.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });
+    for (const y of path)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const listRow = (name: string) =>
+    nav.locator('li', { has: page.getByRole('button', { name, exact: true }) });
+  const folderRow = (name: string) =>
+    nav.locator('.folder', { has: page.getByRole('button', { name, exact: true }) });
+
+  // The last list goes to the top of the loose lists.
+  await drag(listRow(lists[2]!).locator('[data-list-grip]'), listRow(lists[0]!), 'above');
+  await expect.poll(async () => (await indexOf(lists[2]!)) < (await indexOf(lists[0]!))).toBe(true);
+  expect(await indexOf(lists[0]!)).toBeLessThan(await indexOf(lists[1]!)); // the others keep their order
+
+  // The second folder goes above the first.
+  const [first, second] = [folders[0]!, folders[1]!].sort();
+  await drag(folderRow(second!).locator('[data-folder-grip]'), folderRow(first!), 'above');
+  await expect.poll(async () => (await indexOf(second!)) < (await indexOf(first!))).toBe(true);
+
+  if (pointer === 'mouse') {
+    // Letting go where it started changes nothing, and neither does Escape mid-drag.
+    const before = await order();
+    await listRow(lists[1]!).locator('[data-list-grip]').hover();
+    const grip = (await listRow(lists[1]!).locator('[data-list-grip]').boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y - 60, { steps: 5 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await order()).toEqual(before);
+  }
+
+  await page.reload();
+  await openLists(page);
+  expect(await indexOf(lists[2]!)).toBeLessThan(await indexOf(lists[0]!));
+  expect(await indexOf(second!)).toBeLessThan(await indexOf(first!));
+}
+
+test('lists and folders can be dragged into a new order, and it survives a reload', ({ page }) =>
+  dragIntoNewOrder(page));
+
+test('@phone lists and folders can be dragged in the drawer', ({ page }) => dragIntoNewOrder(page));
+
+test('@phone lists and folders can be dragged by touch without scrolling the drawer', ({ page }) =>
+  dragIntoNewOrder(page, 'touch'));
+
+test('@phone dragging to the bottom or top edge of a long drawer scrolls it and drops there', async ({
+  page,
+}) => {
+  const tag = unique('Scroll');
+  const names = [...Array(30)].map((_, i) => `${tag} ${String(i).padStart(2, '0')}`);
+  for (const name of names) await createList(page, name);
+  await openLists(page);
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+  const order = async () =>
+    (await nav.getByRole('button').allInnerTexts()).map((t) => t.trim()).filter((t) => t.startsWith(tag));
+  const listRow = (name: string) =>
+    nav.locator('li', { has: page.getByRole('button', { name, exact: true }) });
+  const viewportHeight = page.viewportSize()!.height;
+
+  /** Presses on a list's grip, holds the pointer at `edgeY` long enough for the drawer to scroll, and lets go. */
+  async function dragToEdge(name: string, edgeY: number) {
+    const grip = listRow(name).locator('[data-list-grip]');
+    await grip.scrollIntoViewIfNeeded();
+    await grip.hover();
+    const box = (await grip.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, edgeY, { steps: 10 });
+    await page.waitForTimeout(2500);
+    await page.mouse.up();
+  }
+
+  await dragToEdge(names[0]!, viewportHeight - 20);
+  await expect.poll(async () => (await order()).indexOf(names[0]!)).toBeGreaterThan(20);
+  const last = (await order()).at(-1)!;
+  await dragToEdge(last, 20);
+  await expect.poll(async () => (await order()).indexOf(last)).toBeLessThan(5);
 });
