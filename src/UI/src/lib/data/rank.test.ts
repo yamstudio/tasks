@@ -60,6 +60,14 @@ describe('rankBetween', () => {
   });
 });
 
+describe('rankBetween on keys it cannot trust', () => {
+  it('throws, and does not loop, when there is no key between the two (nothing sorts below "0")', () => {
+    expect(() => rankBetween(null, '0')).toThrow();
+    expect(() => rankBetween('', '00')).toThrow();
+    expect(() => rankBetween('V', 'V')).toThrow();
+  });
+});
+
 describe('spreadRanks', () => {
   it('gives increasing, short keys', () => {
     for (const n of [0, 1, 2, 7, 50, 500]) {
@@ -238,5 +246,24 @@ describe('planPlace', () => {
 
     expect(changes.map((c) => c.id)).toEqual(expect.arrayContaining(['b', 'x'])); // the unkeyed ones get keys
     expect(apply([...mixed, { id: 'x', rank: null }], changes)).toEqual(['a', 'x', 'b']);
+  });
+});
+
+describe('planPlace when the neighbours cannot take a key between them', () => {
+  const item = (id: string, rank: string | null): Ranked => ({ id, rank });
+
+  it('re-keys the group when two neighbours have the same key (two devices placed at once)', () => {
+    const group = [item('a', 'V'), item('b', 'V'), item('c', 'W')];
+    const changes = planPlace(group, item('c', 'W'), 1); // between the two equal keys
+    const order = ['a', 'c', 'b'];
+    const keyed = new Map(group.map((x) => [x.id, x.rank]));
+    for (const change of changes) keyed.set(change.id, change.rank);
+    expect(order.map((id) => keyed.get(id)!)).toEqual([...order.map((id) => keyed.get(id)!)].sort());
+    expect(new Set(order.map((id) => keyed.get(id))).size).toBe(3); // all different now
+  });
+
+  it('re-keys the group when nothing can sort below the next key (only zeros)', () => {
+    const changes = planPlace([item('b', '0'), item('c', '5')], item('a', null), 0);
+    expect(changes.map((c) => c.id).sort()).toEqual(['a', 'b', 'c']);
   });
 });

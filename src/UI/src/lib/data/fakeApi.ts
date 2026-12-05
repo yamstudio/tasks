@@ -6,6 +6,12 @@ import type { FolderDto, ListDto, StepDto, TaskDto } from './types';
  * An in-memory server for tests, behaving like the real API (ordering, paging, the completed filter, titles
  * trimmed). `failNext` makes the next call to a method reject; `hold` makes a method wait until released.
  */
+/** Removes the item with this id if it is there; a missing id must change nothing (`splice(-1, 1)` would drop the last item). */
+function removeById<T extends { id: string }>(items: T[], id: string) {
+  const index = items.findIndex((item) => item.id === id);
+  if (index >= 0) items.splice(index, 1);
+}
+
 export function createFakeApi() {
   let n = 0;
   const id = () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
@@ -64,10 +70,7 @@ export function createFakeApi() {
     async deleteFolder(folderId) {
       await enter('deleteFolder');
       // Like the server: the folder is gone, its lists keep the stale id.
-      folders.splice(
-        folders.findIndex((f) => f.id === folderId),
-        1,
-      );
+      removeById(folders, folderId);
     },
     async getLists() {
       const snapshot = lists.map((l) => ({ ...l })); // the server answers at once; only the response is slow
@@ -101,10 +104,7 @@ export function createFakeApi() {
     },
     async deleteList(listId) {
       await enter('deleteList');
-      lists.splice(
-        lists.findIndex((l) => l.id === listId),
-        1,
-      );
+      removeById(lists, listId);
     },
     async getTasks(query: TaskQuery) {
       const result = (() => {
@@ -158,10 +158,7 @@ export function createFakeApi() {
     },
     async deleteTask(taskId) {
       await enter('deleteTask');
-      tasks.splice(
-        tasks.findIndex((t) => t.id === taskId),
-        1,
-      );
+      removeById(tasks, taskId);
     },
     async getSteps(taskId) {
       await enter('getSteps');
@@ -190,10 +187,7 @@ export function createFakeApi() {
     },
     async deleteStep(stepId) {
       await enter('deleteStep');
-      steps.splice(
-        steps.findIndex((s) => s.id === stepId),
-        1,
-      );
+      removeById(steps, stepId);
     },
   };
 
@@ -231,22 +225,13 @@ export function createFakeApi() {
     },
     /** Removes things directly, as if another device had deleted them. */
     removeTask(taskId: string) {
-      tasks.splice(
-        tasks.findIndex((t) => t.id === taskId),
-        1,
-      );
+      removeById(tasks, taskId);
     },
     removeFolder(folderId: string) {
-      folders.splice(
-        folders.findIndex((f) => f.id === folderId),
-        1,
-      );
+      removeById(folders, folderId);
     },
     removeList(listId: string) {
-      lists.splice(
-        lists.findIndex((l) => l.id === listId),
-        1,
-      );
+      removeById(lists, listId);
     },
     failNext(method: string, error: Error = new Error('boom')) {
       failures.set(method, error);

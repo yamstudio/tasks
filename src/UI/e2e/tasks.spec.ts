@@ -447,3 +447,20 @@ test('@phone dragging to the bottom or top edge of a long drawer scrolls it and 
   await dragToEdge(last, 20);
   await expect.poll(async () => (await order()).indexOf(last)).toBeLessThan(5);
 });
+
+test('two folders with the same name both show up in the "Move to folder" menu', async ({ page }) => {
+  const name = unique('Twin');
+  const list = unique('Loose');
+  await createList(page, list);
+  await openLists(page);
+  for (let i = 0; i < 2; i++) {
+    await page.getByLabel('New folder name').fill(name);
+    await page.getByLabel('New folder name').press('Enter');
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(i + 1);
+  }
+
+  await page.getByRole('button', { name: `More actions for list ${list}` }).click();
+  await page.getByRole('menuitem', { name: 'Move to folder' }).click();
+
+  await expect(page.getByRole('menuitemradio', { name })).toHaveCount(2);
+});
