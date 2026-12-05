@@ -32,8 +32,8 @@ public static class ApiEndpoints
     private static void MapFolders(RouteGroupBuilder g)
     {
         g.MapGet("/", async (TasksDbContext db, CancellationToken ct) =>
-            TypedResults.Ok((await db.Folders.AsNoTracking().Where(f => f.DeletedAt == null).OrderBy(f => f.Name).ThenBy(f => f.Id).ToListAsync(ct))
-                .Select(FolderDto.From).ToList()))
+            TypedResults.Ok(await db.Folders.Where(f => f.DeletedAt == null).OrderBy(f => f.Name).ThenBy(f => f.Id)
+                .Select(FolderDto.Projection).ToListAsync(ct)))
             .WithName("GetFolders");
 
         g.MapPost("/", async Task<Results<Created<FolderDto>, ProblemHttpResult>> (CreateFolderRequest body, EntityWriter writer, CancellationToken ct) =>
@@ -65,13 +65,13 @@ public static class ApiEndpoints
     private static void MapLists(RouteGroupBuilder g)
     {
         g.MapGet("/", async (TasksDbContext db, CancellationToken ct) =>
-            TypedResults.Ok((await db.Lists.AsNoTracking().Where(l => l.DeletedAt == null).OrderBy(l => l.Name).ThenBy(l => l.Id).ToListAsync(ct))
-                .Select(ListDto.From).ToList()))
+            TypedResults.Ok(await db.Lists.Where(l => l.DeletedAt == null).OrderBy(l => l.Name).ThenBy(l => l.Id)
+                .Select(ListDto.Projection).ToListAsync(ct)))
             .WithName("GetLists");
 
         g.MapGet("/{id:guid}", async Task<Results<Ok<ListDto>, NotFound>> (Guid id, TasksDbContext db, CancellationToken ct) =>
-            await db.Lists.AsNoTracking().SingleOrDefaultAsync(l => l.Id == id && l.DeletedAt == null, ct) is { } list
-                ? TypedResults.Ok(ListDto.From(list))
+            await db.Lists.Where(l => l.Id == id && l.DeletedAt == null).Select(ListDto.Projection).SingleOrDefaultAsync(ct) is { } list
+                ? TypedResults.Ok(list)
                 : TypedResults.NotFound())
             .WithName("GetList");
 
@@ -109,7 +109,7 @@ public static class ApiEndpoints
             TasksDbContext db, Guid? listId, bool? includeCompleted, bool? completedOnly, string? q, int? limit, int? offset, CancellationToken ct) =>
         {
             var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
-            var query = db.Tasks.AsNoTracking().Where(t => t.DeletedAt == null && t.List!.DeletedAt == null);
+            var query = db.Tasks.Where(t => t.DeletedAt == null && t.List!.DeletedAt == null);
             if (listId is { } list)
             {
                 query = query.Where(t => t.ListId == list);
@@ -137,13 +137,14 @@ public static class ApiEndpoints
                 .ThenBy(t => t.Id)
                 .Skip(Math.Max(offset ?? 0, 0))
                 .Take(take + 1)
+                .Select(TaskDto.Projection)
                 .ToListAsync(ct);
-            return TypedResults.Ok(new TaskPage(rows.Take(take).Select(TaskDto.From).ToList(), rows.Count > take));
+            return TypedResults.Ok(new TaskPage(rows.Take(take).ToList(), rows.Count > take));
         }).WithName("GetTasks");
 
         g.MapGet("/{id:guid}", async Task<Results<Ok<TaskDto>, NotFound>> (Guid id, TasksDbContext db, CancellationToken ct) =>
-            await db.Tasks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id && t.DeletedAt == null && t.List!.DeletedAt == null, ct) is { } task
-                ? TypedResults.Ok(TaskDto.From(task))
+            await db.Tasks.Where(t => t.Id == id && t.DeletedAt == null && t.List!.DeletedAt == null).Select(TaskDto.Projection).SingleOrDefaultAsync(ct) is { } task
+                ? TypedResults.Ok(task)
                 : TypedResults.NotFound())
             .WithName("GetTask");
 
@@ -184,9 +185,9 @@ public static class ApiEndpoints
                 return TypedResults.NotFound();
             }
 
-            var steps = await db.Steps.AsNoTracking().Where(s => s.TaskId == id && s.DeletedAt == null)
-                .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).ToListAsync(ct);
-            return TypedResults.Ok(steps.Select(StepDto.From).ToList());
+            var steps = await db.Steps.Where(s => s.TaskId == id && s.DeletedAt == null)
+                .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id).Select(StepDto.Projection).ToListAsync(ct);
+            return TypedResults.Ok(steps);
         }).WithName("GetSteps");
 
         g.MapPost("/{id:guid}/steps", async Task<Results<Created<StepDto>, NotFound, ProblemHttpResult>> (Guid id, CreateStepRequest body, EntityWriter writer, CancellationToken ct) =>

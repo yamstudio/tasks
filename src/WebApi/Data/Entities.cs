@@ -80,7 +80,10 @@ public sealed class Meta
 
     public long Seq { get; set; }
 
-    public int SchemaVersion { get; set; } = 3;
+    /// <summary>The version a new database starts at. Keep equal to <c>SCHEMA_VERSION</c> in <c>src/UI/src/lib/sync/wire.ts</c> (a test checks).</summary>
+    public const int CurrentSchemaVersion = 3;
+
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
     /// <summary>
     /// The last clock the server stamped on an edit that came through REST (which carries no client clock), as a
