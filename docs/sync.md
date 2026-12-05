@@ -152,9 +152,9 @@ The per-object revision idea (a write must name the version it is based on, so s
 
 **Constraints found.** Service workers and `crypto.randomUUID` need a secure context, so the offline layer needs HTTPS (or `localhost`); over plain http the app still works but without a service worker. Files in `public/core/` are integrity-checked by the module: they must never be reformatted (they are in `.prettierignore` and the lint ignores). The core is copied there by `npm run wasm` (publish with `scripts/publish-wasm.zsh`) and is gitignored; CI publishes it before the tests and the e2e run.
 
-### The iOS check (still open)
+### The iOS check (passed on the live site, 2026-12-04)
 
-Aim: confirm on a real iPhone, in the installed app, what section 8 lists. Use a scratch database with invented data, never the dev database, and never expose the dev database to the internet (the API has no sign-in yet).
+Aim: confirm on a real iPhone, in the installed app, what section 8 lists. It passed against the deployed app; this procedure stays as the way to repeat it (for example after a change that touches the service worker, the WebAssembly loader or the drawer). Use a scratch database with invented data, never the dev database, and never expose the dev database to the internet (a local API has no sign-in; Easy Auth exists only on the hosted site).
 
 1. `npm run wasm` in `src/UI`, then `scripts/dev-api.zsh -d tasks_ios -r -p 5291` and, in `src/UI`, `TASKS_UI_PORT=5276 TASKS_API_URL=http://localhost:5291 npm run build && npx vite preview --host` (the preview proxies `/api`).
 2. Put an HTTPS URL in front of the preview (a tunnel or `tailscale serve`; the owner's choice, because it makes the scratch app reachable from outside).

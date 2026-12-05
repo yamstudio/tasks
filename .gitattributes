@@ -1,0 +1,10 @@
+# Keep line endings as LF everywhere (the scripts run under zsh on Linux and CI), whatever a checkout's autocrlf says.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.wasm binary
+*.woff2 binary
+# Generated; collapse in diffs.
+src/WebApi/Data/Migrations/*.Designer.cs linguist-generated
+src/WebApi/Data/Migrations/TasksDbContextModelSnapshot.cs linguist-generated
+src/WebApi/openapi.json linguist-generated
