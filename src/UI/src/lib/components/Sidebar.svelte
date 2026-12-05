@@ -171,6 +171,5 @@
     padding: 0.6rem 0;
     border: 0;
     background: transparent;
-    outline: none;
   }
 </style>

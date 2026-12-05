@@ -73,7 +73,7 @@
     width: 1.55rem;
     height: 1.55rem;
     margin: 0 0.75rem 0 0;
-    border: 2px solid var(--muted);
+    border: 2px solid var(--faint);
     border-radius: 50%;
     display: grid;
     place-content: center;
@@ -81,6 +81,15 @@
     transition:
       background 0.15s,
       border-color 0.15s;
+  }
+  /* The circle is small; the touch target around it is not (about 3rem square, over 44px). */
+  .check {
+    position: relative;
+  }
+  .check::before {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
   }
   .check:checked {
     background: var(--accent);
@@ -91,7 +100,7 @@
     width: 0.4rem;
     height: 0.75rem;
     margin-top: -0.1rem;
-    border: solid white;
+    border: solid var(--on-accent);
     border-width: 0 2.5px 2.5px 0;
     transform: rotate(45deg);
   }

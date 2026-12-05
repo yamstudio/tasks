@@ -27,7 +27,7 @@
     padding: 0.6rem 0.75rem 0.6rem 1rem;
     border-radius: 0.75rem;
     background: var(--danger);
-    color: white;
+    color: var(--on-danger);
     box-shadow: var(--shadow);
   }
   button {

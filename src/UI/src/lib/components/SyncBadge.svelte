@@ -38,7 +38,7 @@
     width: 0.6rem;
     height: 0.6rem;
     border-radius: 50%;
-    background: var(--muted);
+    background: var(--faint);
   }
   .dot[data-tone='ok'] {
     background: #34c759;
