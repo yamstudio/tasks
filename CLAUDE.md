@@ -52,7 +52,7 @@ Planned in `docs/design.md` section 11 (`src/Core`, `src/WebApi`, `src/Importer`
 
 ## Environments
 - Dev: WSL2 on Arch Linux, zsh.
-- Local DB: a throwaway Postgres 17 container run by Podman, managed by `scripts/dev-db.zsh`. The app now targets Postgres (the union host: a unix socket, no password; `Host=<socket directory>;Username=<unix user>;Database=<name>`). **The Azure release pipeline (`docs/releasing.md`) still describes Azure SQL and App Service and will not work with this code; do not release until the cutover.**
+- Local DB: a throwaway Postgres 17 container run by Podman, managed by `scripts/dev-db.zsh`. The app now targets Postgres (production: a unix socket, no password; `Host=<socket directory>;Username=<unix user>;Database=<name>`). **The Azure release pipeline (`docs/releasing.md`) still describes Azure SQL and App Service and will not work with this code; do not release until the cutover.**
 
 ## Commands
 Verified on WSL2 Arch:
