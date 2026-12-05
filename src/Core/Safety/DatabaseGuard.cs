@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Net;
 
 namespace YamStudio.Theseus.Core.Safety;
 
@@ -8,9 +9,9 @@ namespace YamStudio.Theseus.Core.Safety;
 /// </summary>
 public static class DatabaseGuard
 {
-    private static readonly string[] ServerKeys = ["Server", "Data Source", "Address", "Addr", "Network Address"];
+    private static readonly string[] ServerKeys = ["Host", "Server"];
 
-    /// <summary>True when the connection string names only a loopback or LocalDB server.</summary>
+    /// <summary>True when the connection string names only a loopback host or a unix-socket directory.</summary>
     public static bool IsLocal(string connectionString)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -56,42 +57,27 @@ public static class DatabaseGuard
         }
     }
 
+    // A unix-socket directory ("/var/run/postgresql") is local by construction: only processes on this machine can reach it.
+    // Loopback means localhost or any loopback address. Several hosts (Npgsql accepts a comma-separated list) must all be local.
     private static bool IsLocalServer(string server)
     {
-        var host = server.Trim();
-        if (host.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase))
-        {
-            host = host[4..];
-        }
+        var hosts = server.Split(',', StringSplitOptions.TrimEntries);
+        return hosts.All(IsLocalHost);
+    }
 
-        if (host.StartsWith("(localdb)\\", StringComparison.OrdinalIgnoreCase))
+    private static bool IsLocalHost(string host)
+    {
+        if (host.StartsWith('/'))
         {
             return true;
         }
 
-        // Drop the instance name or port: "localhost\SQLEXPRESS", "127.0.0.1,14335", "[::1],1433".
-        if (host.StartsWith('['))
+        if (host.StartsWith('[') && host.EndsWith(']'))
         {
-            var close = host.IndexOf(']', StringComparison.Ordinal);
-            if (close < 0)
-            {
-                return false;
-            }
-
-            host = host[1..close];
-        }
-        else
-        {
-            var cut = host.IndexOfAny([',', '\\']);
-            if (cut >= 0)
-            {
-                host = host[..cut];
-            }
+            host = host[1..^1];
         }
 
         return host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-            || host == "127.0.0.1"
-            || host == "::1"
-            || host == ".";
+            || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
     }
 }

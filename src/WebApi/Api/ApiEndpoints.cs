@@ -127,7 +127,11 @@ public static class ApiEndpoints
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var text = q.Trim();
-                query = query.Where(t => t.Title.Contains(text) || (t.Notes != null && t.Notes.Contains(text)));
+                // Case-insensitive like SQL Server's default was. Escape LIKE's wildcards so the text is matched literally.
+                var pattern = "%" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+                    .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+                query = query.Where(t => EF.Functions.ILike(t.Title, pattern, "\\")
+                    || (t.Notes != null && EF.Functions.ILike(t.Notes, pattern, "\\")));
             }
 
             var rows = await query

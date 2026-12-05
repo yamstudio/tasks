@@ -46,7 +46,7 @@ The **core library** (C#, no I/O) holds the domain rules: applying operations, m
 | Part | Choice | Notes |
 |---|---|---|
 | Server | ASP.NET Core (current LTS or newer), EF Core | Known quantity; one controller or endpoint group per entity. |
-| Database | Azure SQL, Basic tier to start | Throwaway SQL Server container (Podman) for development, guarded so tools refuse non-local databases. |
+| Database | Azure SQL, Basic tier to start | Throwaway Postgres 17 container (Podman) for development, guarded so tools refuse non-local databases. |
 | UI | Svelte 5 (runes, no SvelteKit) + TypeScript (strict) + Vite, installable PWA | API client generated from `openapi.json` with oazapfts (gitignored, `npm run gen`). A framework-agnostic store (`src/lib/data/store.ts`) holds state, optimistic edits and stale-response guards; components only render it. The UI reads and writes through the offline layer (`src/lib/sync`: replica, outbox and sync loop around the C# Core compiled to WebAssembly with NetWasm); `src/lib/data/engineApi.ts` presents it to the store as the same `Api` the REST client implements, and the app falls back to the REST client (online-only, and says so) if the core cannot load or another window already runs the engine. Service worker by `vite-plugin-pwa` (Workbox) precaches the shell and the core. Auth is a TODO (Entra). iOS check pending. See `sync.md` |
 | Sync core | C# class library, WASM in the browser | **Decided**: NetWasm, accepted risk (pre-1.0). Fallback: TypeScript port. |
 | Local storage | IndexedDB (via a small wrapper) | Replica, outbox, metadata. |
@@ -92,12 +92,12 @@ The only foreign keys are `TaskList.FolderId` (nullable), `TaskItem.ListId` and 
 
 ### How `Seq` is assigned
 
-A SQL sequence would break the cursor: a transaction can take Seq 5, a second takes Seq 6 and commits, a client syncs up to 6, and then 5 commits and is never delivered. Instead every write takes `UPDATE Meta SET Seq = Seq + n OUTPUT inserted.Seq` **inside the same transaction as the rows**. The counter row's lock is held until commit, so writers are serialized and `Seq` order equals commit order; one user and tiny transactions make the lost concurrency irrelevant. Rules:
+A SQL sequence would break the cursor: a transaction can take Seq 5, a second takes Seq 6 and commits, a client syncs up to 6, and then 5 commits and is never delivered. Instead every write takes `UPDATE "Meta" SET "Seq" = "Seq" + n WHERE "Id" = 1 RETURNING "Seq"` **inside the same transaction as the rows**. The counter row's lock is held until commit, so writers are serialized and `Seq` order equals commit order; one user and tiny transactions make the lost concurrency irrelevant. Rules:
 
 - One choke point: `TasksDbContext.SaveChangesAsync` stamps every added or modified synced row. Raw SQL and `ExecuteUpdate` on synced tables are forbidden.
 - A unit of work that reads before it writes (the sync endpoint) starts with `BeginSerializedWriteAsync`, which takes the counter lock first, so no one holds row locks while waiting for the counter (deadlock).
-- Reads use snapshot isolation (`READ_COMMITTED_SNAPSHOT`, set by the first migration); the cursor a client stores is the highest `Seq` it actually received.
-- `SeqConcurrencyTests` runs stalled concurrent writers against a cursor reader on a real SQL Server; it fails if the counter is taken outside the transaction.
+- Reads never see uncommitted rows (Postgres read committed is multi-version, nothing to switch on); the cursor a client stores is the highest `Seq` it actually received.
+- `SeqConcurrencyTests` runs stalled concurrent writers against a cursor reader on a real Postgres; it fails if the counter is taken outside the transaction.
 
 ### Infrastructure tables
 
@@ -131,7 +131,7 @@ Entra sign-in in front of the whole app, limited to one personal Microsoft accou
 
 **Expired sign-in (decided 2026-12-04).** The host's sign-in answers an expired session with a redirect to the login page, not a 401. The sync transport does not follow redirects: a redirect, or a web page where JSON was expected, becomes a 401, the engine records an `auth` problem ("Signed out: sign in to sync"), keeps everything it has and retries, and Diagnostics offers a full-page "Sign in again" link. Pending changes are never dropped because of it. The online-only REST client does not do this yet.
 
-**Hosting and the database guard.** One App Service serves the API and the built UI (a `static` folder next to the app; `TASKS_UI_ROOT` overrides it). Only the bundler's hashed files under `/assets` are cached for good; the shell, service worker, manifest and WebAssembly core are revalidated each time. A remote database is allowed only on App Service (`WEBSITE_SITE_NAME`) or with `TASKS_ALLOW_REMOTE_DB=1` for one command (the release's migration step); the ASP.NET environment name plays no part. The app signs in to Azure SQL with its managed identity (`Authentication="Active Directory Default"`, the driver's Azure extension package is a dependency).
+**Hosting and the database guard.** One App Service serves the API and the built UI (a `static` folder next to the app; `TASKS_UI_ROOT` overrides it). Only the bundler's hashed files under `/assets` are cached for good; the shell, service worker, manifest and WebAssembly core are revalidated each time. A database counts as local when its host is a loopback address, `localhost` or a unix-socket directory (a path starting with `/`; production is a socket). Anything else is allowed only with `TASKS_ALLOW_REMOTE_DB=1` for one command; the ASP.NET environment name plays no part. The app signs in to Azure SQL with its managed identity (`Authentication="Active Directory Default"`, the driver's Azure extension package is a dependency).
 
 The CLI (late) authenticates with a revocable personal token kept in `~/.config/`, never in the repository.
 
@@ -149,7 +149,7 @@ A database is not a backup: the cheap tiers have short point-in-time restore, an
 
 ## 11. Environments and repository layout
 
-- **Dev:** WSL2 (Arch), zsh. A Podman SQL Server container managed by `scripts/dev-db.zsh`; the API refuses non-local databases at startup unless running in the real environment.
+- **Dev:** WSL2 (Arch), zsh. A Podman Postgres container managed by `scripts/dev-db.zsh`; the API refuses non-local databases at startup unless running in the real environment.
 - **Production:** App Service plus Azure SQL, deployed only from GitHub Actions on an owner-published release; merging does not deploy. No cloud credentials stored in GitHub (OIDC).
 
 Layout:
@@ -172,7 +172,7 @@ tests/           Core.Tests  WebApi.Tests  vectors/ (shared by C# and WASM)  was
 
 - Logic gets tests in the same change as the code.
 - **Core:** pure unit tests, including property-style tests (any order of delivery converges) and a fault-injecting fake server (dropped responses, duplicates, reordering, two devices).
-- **API:** integration tests against a real SQL Server container and the real migrations, one fresh database per run.
+- **API:** integration tests against a real Postgres container and the real migrations, one fresh database per run.
 - **Importer:** synthetic export fixtures shaped like the Graph payloads. No real data in fixtures, ever.
 - **UI:** pure logic and the store are unit tested (Vitest); rendered behavior is covered by Playwright end-to-end tests against a scratch database at desktop and phone-emulation widths (Chromium; WebKit and real iOS are not covered, so iOS-specific changes get a manual check on a phone). Look at the result with a screenshot for visual changes.
 - **CI** on every PR and push to `master`: the `shell`, `terraform`, `dotnet` and `ui` jobs (build with warnings as errors, format check, tests, type check, lint, e2e). Those four are the required checks.

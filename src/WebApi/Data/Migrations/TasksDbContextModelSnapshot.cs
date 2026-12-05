@@ -2,8 +2,8 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using YamStudio.Theseus.WebApi.Data;
 
 #nullable disable
@@ -16,27 +16,27 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205144631_AddRank";
+    public override string LastMigrationId => "20261205230242_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasAnnotation("ProductVersion", "11.0.0")
-            .HasAnnotation("Relational:MaxIdentifierLength", 128);
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.AppliedOp", b =>
             {
                 b.Property<Guid>("OpId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<DateTime>("AppliedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid>("DeviceId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.HasKey("OpId");
 
@@ -46,34 +46,34 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.Folder", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Clocks")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("nvarchar(max)")
+                    .HasColumnType("text")
                     .HasDefaultValue("{}");
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Rank")
                     .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("Seq")
                     .HasColumnType("bigint");
 
                 b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 
@@ -82,25 +82,25 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Folder", t =>
                     {
-                        t.HasCheckConstraint("CK_Folder_ClocksJson", "ISJSON([Clocks]) = 1");
+                        t.HasCheckConstraint("CK_Folder_ClocksJson", "\"Clocks\"::jsonb IS NOT NULL");
                     });
             });
 
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.ImportMap", b =>
             {
                 b.Property<Guid>("EntityId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Kind")
                     .IsRequired()
                     .HasMaxLength(20)
-                    .HasColumnType("nvarchar(20)");
+                    .HasColumnType("character varying(20)");
 
                 b.Property<string>("SourceId")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)")
-                    .UseCollation("Latin1_General_100_BIN2");
+                    .HasColumnType("character varying(200)")
+                    .UseCollation("C");
 
                 b.HasKey("EntityId");
 
@@ -113,10 +113,10 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.Meta", b =>
             {
                 b.Property<int>("Id")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<int>("SchemaVersion")
-                    .HasColumnType("int");
+                    .HasColumnType("integer");
 
                 b.Property<long>("Seq")
                     .HasColumnType("bigint");
@@ -125,14 +125,14 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)")
+                    .HasColumnType("character varying(64)")
                     .HasDefaultValue("");
 
                 b.HasKey("Id");
 
                 b.ToTable("Meta", t =>
                     {
-                        t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1");
+                        t.HasCheckConstraint("CK_Meta_SingleRow", "\"Id\" = 1");
                     });
 
                 b.HasData(
@@ -148,45 +148,45 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskItem", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Clocks")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("nvarchar(max)")
+                    .HasColumnType("text")
                     .HasDefaultValue("{}");
 
                 b.Property<DateTime?>("CompletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateOnly?>("DueDate")
                     .HasColumnType("date");
 
                 b.Property<Guid>("ListId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Notes")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text");
 
                 b.Property<long>("Seq")
                     .HasColumnType("bigint");
 
                 b.Property<bool>("Starred")
-                    .HasColumnType("bit");
+                    .HasColumnType("boolean");
 
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("character varying(500)");
 
                 b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 
@@ -197,44 +197,44 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("TaskItem", t =>
                     {
-                        t.HasCheckConstraint("CK_TaskItem_ClocksJson", "ISJSON([Clocks]) = 1");
+                        t.HasCheckConstraint("CK_TaskItem_ClocksJson", "\"Clocks\"::jsonb IS NOT NULL");
                     });
             });
 
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskList", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Clocks")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("nvarchar(max)")
+                    .HasColumnType("text")
                     .HasDefaultValue("{}");
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<Guid?>("FolderId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
+                    .HasColumnType("character varying(200)");
 
                 b.Property<string>("Rank")
                     .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
+                    .HasColumnType("character varying(64)");
 
                 b.Property<long>("Seq")
                     .HasColumnType("bigint");
 
                 b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 
@@ -245,43 +245,43 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("TaskList", t =>
                     {
-                        t.HasCheckConstraint("CK_TaskList_ClocksJson", "ISJSON([Clocks]) = 1");
+                        t.HasCheckConstraint("CK_TaskList_ClocksJson", "\"Clocks\"::jsonb IS NOT NULL");
                     });
             });
 
         modelBuilder.Entity("YamStudio.Theseus.WebApi.Data.TaskStep", b =>
             {
                 b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Clocks")
                     .IsRequired()
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("nvarchar(max)")
+                    .HasColumnType("text")
                     .HasDefaultValue("{}");
 
                 b.Property<DateTime?>("CompletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTime?>("DeletedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<long>("Seq")
                     .HasColumnType("bigint");
 
                 b.Property<Guid>("TaskId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid");
 
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
+                    .HasColumnType("character varying(500)");
 
                 b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("datetime2(3)");
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 
@@ -292,7 +292,7 @@ partial class TasksDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Step", t =>
                     {
-                        t.HasCheckConstraint("CK_TaskStep_ClocksJson", "ISJSON([Clocks]) = 1");
+                        t.HasCheckConstraint("CK_TaskStep_ClocksJson", "\"Clocks\"::jsonb IS NOT NULL");
                     });
             });
 

@@ -7,7 +7,7 @@ public sealed class HealthTests(WebApplicationFactory<Program> factory) : IClass
     [Fact]
     public async Task Health_returns_ok()
     {
-        using var client = factory.WithWebHostBuilder(b => b.UseSetting("TASKS_DB_CONNECTION", "Server=127.0.0.1,14335;Database=unused")).CreateClient();
+        using var client = factory.WithWebHostBuilder(b => b.UseSetting("TASKS_DB_CONNECTION", "Host=127.0.0.1;Database=unused")).CreateClient();
 
         var response = await client.GetAsync("/health", TestContext.Current.CancellationToken);
 

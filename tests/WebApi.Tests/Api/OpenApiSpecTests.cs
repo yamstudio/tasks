@@ -28,7 +28,7 @@ public sealed class OpenApiSpecTests(WebApplicationFactory<Program> factory) : I
     [Fact]
     public async Task The_committed_spec_matches_the_api()
     {
-        using var client = factory.WithWebHostBuilder(b => b.UseSetting("TASKS_DB_CONNECTION", "Server=127.0.0.1,14335;Database=unused")).CreateClient();
+        using var client = factory.WithWebHostBuilder(b => b.UseSetting("TASKS_DB_CONNECTION", "Host=127.0.0.1;Database=unused")).CreateClient();
         var live = JsonNode.Parse(await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken))!;
         var path = SpecPath();
 

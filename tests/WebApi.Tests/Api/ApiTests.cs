@@ -265,6 +265,27 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Search_ignores_case_matches_notes_and_treats_wildcards_literally()
+    {
+        var list = await NewListAsync();
+        var plain = (await NewTaskAsync(list, "Call the plumber")).GetProperty("id").GetGuid();
+        var inNotes = (await NewTaskAsync(list, "Errand", ",\"notes\":\"Ask about the BOILER\"")).GetProperty("id").GetGuid();
+        var percent = (await NewTaskAsync(list, "Save 50% on tiles")).GetProperty("id").GetGuid();
+        var underscore = (await NewTaskAsync(list, "Rename file_a")).GetProperty("id").GetGuid();
+        await NewTaskAsync(list, "Rename fileXa");
+
+        async Task<Guid[]> Find(string q) =>
+            (await SendAsync(HttpMethod.Get, $"/api/tasks?listId={list}&q={Uri.EscapeDataString(q)}", null, HttpStatusCode.OK))
+                .GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).ToArray();
+
+        Assert.Equal([plain], await Find("PLUMBER"));
+        Assert.Equal([inNotes], await Find("boiler"));
+        Assert.Equal([percent], await Find("50%"));
+        Assert.Equal([underscore], await Find("file_a"));
+        Assert.Empty(await Find("\\"));
+    }
+
+    [Fact]
     public async Task Steps_belong_to_a_task_and_vanish_with_it()
     {
         var list = await NewListAsync();

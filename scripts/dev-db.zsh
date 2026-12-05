@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
-# Local development database: a throwaway SQL Server container run by Podman. Idempotent.
-# The generated sa password and the connection string live OUTSIDE the repository, in
+# Local development database: a throwaway Postgres 17 container run by Podman. Idempotent.
+# The generated password and the connection string live OUTSIDE the repository, in
 # ~/.config/tasks/dev-db.env (mode 600); load it with `set -a; source <file>; set +a` before running the API or importer.
-# Design: docs/design.md sections 4 and 11. Never point anything at a non-local database.
+# Production uses a unix socket and no password; this container is TCP on loopback only. Design: docs/design.md sections 4 and 11. Never point anything at a non-local database.
 #
 #   up       create (if needed) and start the container, then create the `tasks` database
 #   down     stop the container (data kept in the volume)
@@ -14,9 +14,9 @@ emulate -L zsh
 setopt err_exit no_unset pipe_fail
 umask 077
 
-typeset -g NAME=tasks-dev-sql VOLUME=tasks-dev-sql-data DB=tasks
-typeset -g PORT=${TASKS_DEV_DB_PORT:-14335}
-typeset -g IMAGE=mcr.microsoft.com/mssql/server:2022-latest
+typeset -g NAME=tasks-dev-pg VOLUME=tasks-dev-pg-data DB=tasks
+typeset -g PORT=${TASKS_DEV_DB_PORT:-54329}
+typeset -g IMAGE=docker.io/library/postgres:17
 typeset -g ENVFILE=${TASKS_DEV_DB_ENV:-$HOME/.config/tasks/dev-db.env}
 typeset -gi DRY=0
 typeset -g SCRIPT=${0:t}
@@ -28,7 +28,7 @@ die() {
 
 usage() {
   print -u2 -- "usage: $SCRIPT [-n] [-h] up|down|reset|status"
-  print -u2 -- "  Throwaway local SQL Server (Podman) on 127.0.0.1:$PORT. Connection string: $ENVFILE"
+  print -u2 -- "  Throwaway local Postgres 17 (Podman) on 127.0.0.1:$PORT. Connection string: $ENVFILE"
   print -u2 -- "  -n  dry run: change nothing"
 }
 
@@ -46,28 +46,34 @@ exists() {
 }
 
 ensure_envfile() {
-  if [[ -f $ENVFILE ]]; then
+  # An env file from the SQL Server days has no PGPASSWORD: keep it as .old and write a new one.
+  if [[ -f $ENVFILE ]] && grep -q '^PGPASSWORD=' $ENVFILE; then
     return 0
   fi
   if (( DRY )); then
     print -- "dry run: would generate a password and write $ENVFILE (mode 600)"
     return 0
   fi
+  if [[ -f $ENVFILE ]]; then
+    mv $ENVFILE $ENVFILE.old
+    print -- "kept the old file as $ENVFILE.old"
+  fi
   local pw
-  pw="$(head -c 24 /dev/urandom | base64 | tr -d '+/=\n')Aa1x"
+  pw="$(head -c 24 /dev/urandom | base64 | tr -d '+/=\n')"
   mkdir -p -m 700 ${ENVFILE:h}
   {
-    print -r -- "MSSQL_SA_PASSWORD=$pw"
-    print -r -- "TASKS_DB_CONNECTION=\"Server=127.0.0.1,$PORT;Database=$DB;User Id=sa;Password=$pw;Encrypt=True;TrustServerCertificate=True\""
+    print -r -- "POSTGRES_PASSWORD=$pw"
+    # Npgsql reads PGPASSWORD, so the connection string itself carries no password.
+    print -r -- "PGPASSWORD=$pw"
+    print -r -- "TASKS_DB_CONNECTION=\"Host=127.0.0.1;Port=$PORT;Database=$DB;Username=postgres\""
   } > $ENVFILE
   chmod 600 $ENVFILE
   print -- "wrote $ENVFILE"
 }
 
-sql() {  # sql <query>: run against the container as sa; the password goes via the environment
-  local pw
-  pw="$(awk -F= '$1 == "MSSQL_SA_PASSWORD" { sub(/^[^=]*=/, ""); print }' $ENVFILE)"
-  podman exec -e SQLCMDPASSWORD=$pw $NAME /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -b -Q "$1"
+sql() {  # sql <query>: run against the container as the postgres superuser
+  # Over TCP inside the container: the image's temporary init server listens on the socket only, so this waits for the real one.
+  podman exec $NAME psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -tA -c "$1"
 }
 
 wait_ready() {
@@ -78,7 +84,7 @@ wait_ready() {
     fi
     sleep 2
   done
-  die "SQL Server did not become ready in 2 minutes (podman logs $NAME)"
+  die "Postgres did not become ready in 2 minutes (podman logs $NAME)"
 }
 
 cmd_up() {
@@ -89,15 +95,17 @@ cmd_up() {
   if exists; then
     run podman start $NAME
   else
-    run podman run -d --name $NAME -p 127.0.0.1:$PORT:1433 -v $VOLUME:/var/opt/mssql \
-      -e ACCEPT_EULA=Y --env-file $ENVFILE $IMAGE
+    run podman run -d --name $NAME -p 127.0.0.1:$PORT:5432 -v $VOLUME:/var/lib/postgresql/data \
+      --env-file $ENVFILE $IMAGE
   fi
   if (( DRY )); then
-    print -- "dry run: would wait for readiness and create database $DB with READ_COMMITTED_SNAPSHOT ON"
+    print -- "dry run: would wait for readiness and create database $DB"
     return 0
   fi
   wait_ready
-  sql "IF DB_ID('$DB') IS NULL CREATE DATABASE [$DB]; ALTER DATABASE [$DB] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE"
+  if [[ -z "$(sql "SELECT 1 FROM pg_database WHERE datname = '$DB'")" ]]; then
+    sql "CREATE DATABASE \"$DB\""
+  fi
   print -- "ready: 127.0.0.1:$PORT, database $DB. Load it with: set -a; source $ENVFILE; set +a"
 }
 
