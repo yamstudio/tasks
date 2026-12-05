@@ -54,6 +54,7 @@ interface Drag {
   y: number;
   scroller: HTMLElement;
   frame: number;
+  watcher: MutationObserver;
 }
 
 export function sortable(options: SortableOptions): Attachment<HTMLElement> {
@@ -87,6 +88,10 @@ export function sortable(options: SortableOptions): Attachment<HTMLElement> {
       const d = drag;
       drag = null;
       cancelAnimationFrame(d.frame);
+      d.watcher.disconnect();
+      removeEventListener('blur', onAbort);
+      removeEventListener('resize', onAbort);
+      document.removeEventListener('visibilitychange', onAbort);
       removeEventListener('pointermove', onMove);
       removeEventListener('pointerup', onUp);
       removeEventListener('pointercancel', onCancel);
@@ -115,6 +120,9 @@ export function sortable(options: SortableOptions): Attachment<HTMLElement> {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish(false);
     };
+    // The app went to the background, lost focus or changed size (rotation): the pointer events that would end the
+    // drag may never come, and the measured positions are stale anyway. There is no Escape key on a phone.
+    const onAbort = () => finish(false);
 
     const onDown = (e: PointerEvent) => {
       if (drag || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -129,6 +137,10 @@ export function sortable(options: SortableOptions): Attachment<HTMLElement> {
       const neighbour = from > 0 ? rects[from - 1]! : rects[1]!;
       const gap = from > 0 ? dragged.top - neighbour.bottom : neighbour.top - dragged.bottom;
       const scroller = scrollParent(container);
+      // Rows added, removed or reordered under the finger (a sync arriving) make the measured positions, and so the
+      // drop index, wrong: put everything back rather than drop in the wrong place.
+      const watcher = new MutationObserver(() => finish(false));
+      watcher.observe(container, { childList: true, subtree: true });
       drag = {
         pointerId: e.pointerId,
         items,
@@ -141,6 +153,7 @@ export function sortable(options: SortableOptions): Attachment<HTMLElement> {
         y: e.clientY,
         scroller,
         frame: 0,
+        watcher,
       };
       items.forEach((item, j) => {
         if (j === from) item.dataset.dragging = '';
@@ -156,6 +169,9 @@ export function sortable(options: SortableOptions): Attachment<HTMLElement> {
       addEventListener('pointerup', onUp);
       addEventListener('pointercancel', onCancel);
       addEventListener('keydown', onKey);
+      addEventListener('blur', onAbort);
+      addEventListener('resize', onAbort);
+      document.addEventListener('visibilitychange', onAbort);
       drag.frame = requestAnimationFrame(tick);
       e.preventDefault();
     };

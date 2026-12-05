@@ -412,3 +412,38 @@ test('@phone lists and folders can be dragged in the drawer', ({ page }) => drag
 
 test('@phone lists and folders can be dragged by touch without scrolling the drawer', ({ page }) =>
   dragIntoNewOrder(page, 'touch'));
+
+test('@phone dragging to the bottom or top edge of a long drawer scrolls it and drops there', async ({
+  page,
+}) => {
+  const tag = unique('Scroll');
+  const names = [...Array(30)].map((_, i) => `${tag} ${String(i).padStart(2, '0')}`);
+  for (const name of names) await createList(page, name);
+  await openLists(page);
+  const nav = page.getByRole('navigation', { name: 'Lists' });
+  const order = async () =>
+    (await nav.getByRole('button').allInnerTexts()).map((t) => t.trim()).filter((t) => t.startsWith(tag));
+  const listRow = (name: string) =>
+    nav.locator('li', { has: page.getByRole('button', { name, exact: true }) });
+  const viewportHeight = page.viewportSize()!.height;
+
+  /** Presses on a list's grip, holds the pointer at `edgeY` long enough for the drawer to scroll, and lets go. */
+  async function dragToEdge(name: string, edgeY: number) {
+    const grip = listRow(name).locator('[data-list-grip]');
+    await grip.scrollIntoViewIfNeeded();
+    await grip.hover();
+    const box = (await grip.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, edgeY, { steps: 10 });
+    await page.waitForTimeout(2500);
+    await page.mouse.up();
+  }
+
+  await dragToEdge(names[0]!, viewportHeight - 20);
+  await expect.poll(async () => (await order()).indexOf(names[0]!)).toBeGreaterThan(20);
+  const last = (await order()).at(-1)!;
+  await dragToEdge(last, 20);
+  await expect.poll(async () => (await order()).indexOf(last)).toBeLessThan(5);
+});

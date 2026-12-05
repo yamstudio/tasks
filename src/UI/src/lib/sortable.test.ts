@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { dropIndex, scrollSpeed, shiftFor } from './sortable';
+import { dropIndex, scrollSpeed, shiftFor, sortable } from './sortable';
 
 // Three rows of height 40 at tops 0, 40, 80: centres 20, 60, 100.
 const mids = [20, 60, 100];
@@ -42,5 +42,115 @@ describe('scrollSpeed', () => {
     expect(scrollSpeed(580, 0, 600)).toBeGreaterThan(0);
     expect(scrollSpeed(-50, 0, 600)).toBe(-16); // past the edge: full speed, no faster
     expect(scrollSpeed(900, 0, 600)).toBe(16);
+  });
+});
+
+// The drag handler itself, in jsdom: there is no layout, so each row's box is faked (rows of height 40 at tops 0, 40,
+// 80, ...) and the pointer events are plain events carrying the fields the handler reads.
+describe('sortable (the drag handler)', () => {
+  let container: HTMLElement;
+  let placed: [string, number][];
+  let cleanup: (() => void) | void;
+
+  const row = (i: number) => container.children[i] as HTMLElement;
+  const pointer = (type: string, target: EventTarget, y: number, extra: Record<string, unknown> = {}) => {
+    const { button = 0, ...fields } = extra;
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientY: y,
+      button: button as number,
+    });
+    Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: 'mouse', ...fields });
+    target.dispatchEvent(event);
+  };
+  const grip = (i: number) => row(i).querySelector('.grip')!;
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0)); // MutationObserver callbacks run as microtasks
+
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    container = document.createElement('ul');
+    container.innerHTML = [0, 1, 2, 3]
+      .map((i) => `<li data-sort-id="r${i}"><span class="grip"></span></li>`)
+      .join('');
+    document.body.append(container);
+    [...container.children].forEach((li, i) => {
+      li.getBoundingClientRect = () => new DOMRect(0, i * 40, 200, 40);
+    });
+    placed = [];
+    cleanup = sortable({ item: '[data-sort-id]', handle: '.grip', onplace: (id, i) => placed.push([id, i]) })(
+      container,
+    );
+  });
+  afterEach(() => {
+    cleanup?.();
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('reports where the dragged row was let go, and puts the rows back', () => {
+    pointer('pointerdown', grip(0), 20);
+    expect(row(0).dataset.dragging).toBe('');
+    pointer('pointermove', window, 20 + 85); // centre 105: below rows 1 and 2, above row 3
+    expect(row(1).style.transform).toBe('translateY(-40px)');
+    pointer('pointerup', window, 105);
+    expect(placed).toEqual([['r0', 2]]);
+    expect(container.querySelectorAll('[data-dragging],[data-shifting],[style*=transform]')).toHaveLength(0);
+  });
+
+  it('reports nothing when the row ends where it began', () => {
+    pointer('pointerdown', grip(1), 60);
+    pointer('pointermove', window, 70);
+    pointer('pointerup', window, 70);
+    expect(placed).toEqual([]);
+  });
+
+  it.each([
+    ['Escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
+    ['a cancelled pointer', () => pointer('pointercancel', window, 0)],
+    ['the window losing focus', () => window.dispatchEvent(new Event('blur'))],
+    ['the window changing size', () => window.dispatchEvent(new Event('resize'))],
+    ['the app being hidden', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('drops nothing and leaves no trace after %s', (_name, interrupt) => {
+    pointer('pointerdown', grip(0), 20);
+    pointer('pointermove', window, 150);
+    interrupt();
+    pointer('pointerup', window, 150);
+    expect(placed).toEqual([]);
+    expect(container.querySelectorAll('[data-dragging],[data-shifting],[style*=transform]')).toHaveLength(0);
+    expect(document.body.style.userSelect).toBe('');
+  });
+
+  it('cancels when rows change under the finger, so a stale position is never applied', async () => {
+    pointer('pointerdown', grip(0), 20);
+    pointer('pointermove', window, 150);
+    container.insertBefore(document.createElement('li'), row(1)); // a sync adds a row
+    await flush();
+    pointer('pointerup', window, 150);
+    expect(placed).toEqual([]);
+    expect(container.querySelectorAll('[data-dragging],[data-shifting]')).toHaveLength(0);
+  });
+
+  it('only starts from the grip, only for the primary pointer and the main mouse button', () => {
+    pointer('pointerdown', row(0), 20); // not the grip
+    pointer('pointerdown', grip(0), 20, { button: 2 });
+    pointer('pointerdown', grip(0), 20, { isPrimary: false, pointerType: 'touch' });
+    expect(container.querySelector('[data-dragging]')).toBeNull();
+  });
+
+  it('ignores the move and release of another pointer', () => {
+    pointer('pointerdown', grip(0), 20);
+    pointer('pointermove', window, 150, { pointerId: 2 });
+    pointer('pointerup', window, 150, { pointerId: 2 });
+    expect(placed).toEqual([]);
+    expect(row(0).dataset.dragging).toBe(''); // still being dragged
+  });
+
+  it('is cancelled when the container goes away', () => {
+    pointer('pointerdown', grip(0), 20);
+    cleanup?.();
+    cleanup = undefined;
+    expect(container.querySelector('[data-dragging]')).toBeNull();
   });
 });
