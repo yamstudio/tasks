@@ -62,6 +62,8 @@
       ontoggle={() => (toggled[group.folder.id] = !isOpen(group))}
       onrename={(next) => store.renameFolder(group.folder.id, next)}
       ondelete={() => store.deleteFolder(group.folder.id)}
+      canMove={(move) => store.canMoveFolder(group.folder.id, move)}
+      onmove={(move) => store.moveFolderTo(group.folder.id, move)}
     />
     {#if isOpen(group)}
       <ul class="in-folder">

@@ -757,6 +757,7 @@
         "required": [
           "id",
           "name",
+          "rank",
           "createdAt",
           "updatedAt"
         ],
@@ -768,6 +769,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "rank": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "createdAt": {
             "type": "string",
@@ -785,6 +792,7 @@
           "id",
           "name",
           "folderId",
+          "rank",
           "createdAt",
           "updatedAt"
         ],
@@ -804,6 +812,12 @@
             ],
             "format": "uuid"
           },
+          "rank": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -818,6 +832,12 @@
         "type": "object",
         "properties": {
           "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rank": {
             "type": [
               "null",
               "string"
@@ -840,6 +860,12 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "rank": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

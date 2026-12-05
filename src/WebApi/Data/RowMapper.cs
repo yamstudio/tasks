@@ -17,11 +17,16 @@ public static class RowMapper
 
         var (kind, fields) = row switch
         {
-            Folder f => (EntityKind.Folder, new Dictionary<Field, FieldValue> { [Field.Name] = FieldValue.Of(f.Name) }),
+            Folder f => (EntityKind.Folder, new Dictionary<Field, FieldValue>
+            {
+                [Field.Name] = FieldValue.Of(f.Name),
+                [Field.Rank] = f.Rank is null ? FieldValue.Null : FieldValue.Of(f.Rank),
+            }),
             TaskList l => (EntityKind.List, new Dictionary<Field, FieldValue>
             {
                 [Field.Name] = FieldValue.Of(l.Name),
                 [Field.FolderId] = l.FolderId is { } folder ? FieldValue.Of(folder) : FieldValue.Null,
+                [Field.Rank] = l.Rank is null ? FieldValue.Null : FieldValue.Of(l.Rank),
             }),
             TaskItem t => (EntityKind.Task, new Dictionary<Field, FieldValue>
             {
@@ -53,10 +58,12 @@ public static class RowMapper
         {
             case Folder f:
                 f.Name = Text(state, Field.Name)!;
+                f.Rank = Text(state, Field.Rank);
                 break;
             case TaskList l:
                 l.Name = Text(state, Field.Name)!;
                 l.FolderId = state.Get(Field.FolderId) is IdValue folderId ? folderId.Value : null;
+                l.Rank = Text(state, Field.Rank);
                 break;
             case TaskItem t:
                 t.ListId = ((IdValue)state.Get(Field.ListId)).Value;

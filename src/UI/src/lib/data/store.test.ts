@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { groupLists } from './folderGroups';
 import { createFakeApi } from './fakeApi';
 import { COMPLETED_PAGE, createStore } from './store';
 
@@ -536,5 +537,106 @@ describe('folders', () => {
     await store.createFolder('Second');
     expect(store.getState().error).toBe("Can't reach the server.");
     expect(store.getState().folders).toHaveLength(1);
+  });
+});
+
+describe('manual order', () => {
+  /** The lists as the sidebar shows them outside any folder. */
+  const looseNames = (store: ReturnType<typeof setup>['store']) =>
+    groupLists(store.getState().folders, store.getState().lists).loose.map((l) => l.name);
+
+  it('moves a list that nobody has ordered yet, keying its whole group once', async () => {
+    const { fake, store } = setup(); // Home, Work
+    fake.seedList('Chores');
+    await store.init(null);
+    expect(looseNames(store)).toEqual(['Chores', 'Home', 'Work']);
+
+    const work = store.getState().lists.find((l) => l.name === 'Work')!;
+    await store.moveListTo(work.id, 'top');
+
+    expect(looseNames(store)).toEqual(['Work', 'Chores', 'Home']);
+    expect(store.getState().lists.every((l) => l.rank !== null)).toBe(true);
+  });
+
+  it('then changes only the list that moved', async () => {
+    const { fake, store } = setup();
+    await store.init(null);
+    const home = store.getState().lists.find((l) => l.name === 'Home')!;
+    await store.moveListTo(home.id, 'bottom'); // Work, Home
+    fake.calls.length = 0;
+
+    await store.moveListTo(home.id, 'up');
+
+    expect(looseNames(store)).toEqual(['Home', 'Work']);
+    expect(fake.calls.filter((c) => c === 'patchList')).toHaveLength(1);
+  });
+
+  it('only reorders among the lists of the same folder', async () => {
+    const { fake, store } = setup();
+    const folder = fake.seedFolder('Archive');
+    const old = fake.seedList('Shelf A', folder.id, 'F');
+    const older = fake.seedList('Shelf B', folder.id, 'M');
+    await store.init(null);
+
+    await store.moveListTo(older.id, 'up');
+
+    const group = groupLists(store.getState().folders, store.getState().lists).groups[0]!;
+    expect(group.lists.map((l) => l.name)).toEqual(['Shelf B', 'Shelf A']);
+    expect(looseNames(store)).toEqual(['Home', 'Work']);
+    expect(store.getState().lists.find((l) => l.id === old.id)?.rank).toBe('F'); // untouched
+  });
+
+  it('orders folders', async () => {
+    const { fake, store } = setup();
+    fake.seedFolder('Alpha', 'F');
+    const beta = fake.seedFolder('Beta', 'M');
+    fake.seedFolder('Gamma', 'T');
+    await store.init(null);
+
+    await store.moveFolderTo(beta.id, 'bottom');
+
+    expect(
+      groupLists(store.getState().folders, store.getState().lists).groups.map((g) => g.folder.name),
+    ).toEqual(['Alpha', 'Gamma', 'Beta']);
+  });
+
+  it('says which moves are open, so a menu can leave out the ones that do nothing', async () => {
+    const { fake, store } = setup();
+    fake.seedFolder('Alpha', 'F');
+    const beta = fake.seedFolder('Beta', 'M');
+    await store.init(null);
+    const home = store.getState().lists.find((l) => l.name === 'Home')!;
+
+    expect(store.canMoveFolder(beta.id, 'up')).toBe(true);
+    expect(store.canMoveFolder(beta.id, 'down')).toBe(false);
+    expect(store.canMoveList(home.id, 'up')).toBe(false);
+    expect(store.canMoveList(home.id, 'down')).toBe(true);
+  });
+
+  it('puts a list moved into a folder last there, whatever key it had', async () => {
+    const { fake, store } = setup();
+    const folder = fake.seedFolder('Archive');
+    fake.seedList('Kept', folder.id, 'F');
+    await store.init(null);
+    const target = store.getState().lists.find((l) => l.name === 'Home')!;
+    await store.moveListTo(target.id, 'bottom'); // gives Home a key
+
+    await store.moveList(target.id, folder.id);
+
+    const group = groupLists(store.getState().folders, store.getState().lists).groups[0]!;
+    expect(group.lists.map((l) => l.name)).toEqual(['Kept', 'Home']);
+    expect(store.getState().lists.find((l) => l.id === target.id)?.rank).toBeNull();
+  });
+
+  it('says so and keeps the order when the server refuses a move', async () => {
+    const { fake, store } = setup();
+    await store.init(null);
+    const work = store.getState().lists.find((l) => l.name === 'Work')!;
+
+    fake.failNext('patchList', new Error("Can't reach the server."));
+    await store.moveListTo(work.id, 'top');
+
+    expect(store.getState().error).toBe("Can't reach the server.");
+    expect(looseNames(store)).toEqual(['Home', 'Work']);
   });
 });

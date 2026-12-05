@@ -30,8 +30,8 @@ export function guid(prefix: string, n: number): string {
 // ----- a small stand-in for the Core, used so the engine tests run anywhere (no .NET build needed)
 
 const FIELDS: Record<Kind, Field[]> = {
-  Folder: ['Name'],
-  List: ['Name', 'FolderId'],
+  Folder: ['Name', 'Rank'],
+  List: ['Name', 'FolderId', 'Rank'],
   Task: ['ListId', 'Title', 'Notes', 'DueDate', 'Starred', 'CompletedAt'],
   Step: ['TaskId', 'Title', 'CompletedAt'],
 };
@@ -50,6 +50,9 @@ function normalize(field: Field, value: WireValue): WireValue | null {
   if (field === 'Title' || field === 'Name') {
     const trimmed = value.t === 'text' ? value.v.trim() : '';
     return trimmed === '' ? null : { t: 'text', v: trimmed };
+  }
+  if (field === 'Rank') {
+    return value.t === 'null' || (value.t === 'text' && /^[0-9A-Za-z]{1,64}$/.test(value.v)) ? value : null;
   }
   return value;
 }

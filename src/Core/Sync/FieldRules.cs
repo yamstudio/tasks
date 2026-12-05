@@ -11,13 +11,16 @@ public static class FieldRules
     public const int MaxName = 200;
     public const int MaxTitle = 500;
 
+    /// <summary>Longest sort key. Clients rebalance long before this (UI <c>rank.ts</c> keeps keys short).</summary>
+    public const int MaxRank = 64;
+
     private static readonly ImmutableDictionary<EntityKind, ImmutableArray<Field>> Fields =
         new Dictionary<EntityKind, ImmutableArray<Field>>
         {
-            [EntityKind.List] = [Field.Name, Field.FolderId],
+            [EntityKind.List] = [Field.Name, Field.FolderId, Field.Rank],
             [EntityKind.Task] = [Field.ListId, Field.Title, Field.Notes, Field.DueDate, Field.Starred, Field.CompletedAt],
             [EntityKind.Step] = [Field.TaskId, Field.Title, Field.CompletedAt],
-            [EntityKind.Folder] = [Field.Name],
+            [EntityKind.Folder] = [Field.Name, Field.Rank],
         }.ToImmutableDictionary();
 
     private static readonly ImmutableDictionary<EntityKind, ImmutableArray<Field>> Required =
@@ -110,6 +113,14 @@ public static class FieldRules
 
                 error = "FolderId must be a non-empty id or null.";
                 return false;
+            case Field.Rank:
+                if (value is NullValue || (value is TextValue rank && IsRank(rank.Value)))
+                {
+                    return true;
+                }
+
+                error = $"Rank must be null or 1 to {MaxRank} letters and digits.";
+                return false;
             case Field.ListId:
             case Field.TaskId:
                 if (value is IdValue id && id.Value != Guid.Empty)
@@ -124,6 +135,10 @@ public static class FieldRules
                 return false;
         }
     }
+
+    /// <summary>A sort key: compared as plain text, so only ASCII letters and digits, never padded or trimmed.</summary>
+    private static bool IsRank(string text) =>
+        text.Length is >= 1 and <= MaxRank && text.All(char.IsAsciiLetterOrDigit);
 
     private static bool Trimmed(FieldValue value, int max, Field field, out FieldValue normalized, out string error)
     {

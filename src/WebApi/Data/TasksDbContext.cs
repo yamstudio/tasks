@@ -103,12 +103,14 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
         {
             e.ToTable("Folder");
             e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Rank).HasMaxLength(Core.Sync.FieldRules.MaxRank);
         });
 
         modelBuilder.Entity<TaskList>(e =>
         {
             e.ToTable("TaskList");
             e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Rank).HasMaxLength(Core.Sync.FieldRules.MaxRank);
             e.HasOne(x => x.Folder).WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.FolderId);
         });
@@ -136,7 +138,7 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.ToTable("Meta", t => t.HasCheckConstraint("CK_Meta_SingleRow", "[Id] = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.ServerClock).HasMaxLength(64).HasDefaultValue("");
-            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 2 });
+            e.HasData(new Meta { Id = 1, Seq = 0, SchemaVersion = 3 });
         });
 
         modelBuilder.Entity<AppliedOp>(e =>

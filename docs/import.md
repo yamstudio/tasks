@@ -25,7 +25,7 @@ Microsoft Graph To Do API, personal Microsoft account, delegated permission **`T
 
 Paging follows `@odata.nextLink`. Throttling (HTTP 429) is honored via `Retry-After`. All raw fields, including `@odata.*` annotations and unknown ones, are preserved untouched.
 
-Not exposed by the API (confirmed by the first export), and out of scope by owner decision: list groups (the app has its own folders, filed by hand after the import), manual order, "My Day", list cosmetics, deleted tasks.
+Not exposed by the API (confirmed by the first export), and out of scope by owner decision: list groups (the app has its own folders, filed by hand after the import), manual order (lists and folders get it in the app, placed by hand after the import), "My Day", list cosmetics, deleted tasks.
 
 ## 3. One-time setup (owner, interactive)
 

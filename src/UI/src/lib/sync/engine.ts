@@ -94,6 +94,7 @@ const FIELD_ORDER: Field[] = [
   'ListId',
   'TaskId',
   'FolderId',
+  'Rank',
   'Title',
   'Notes',
   'DueDate',

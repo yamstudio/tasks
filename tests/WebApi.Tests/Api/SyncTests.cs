@@ -123,11 +123,11 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_server_reports_the_schema_that_has_folders()
+    public async Task The_server_reports_the_schema_that_has_ranks()
     {
         var response = await SyncAsync(Phone);
 
-        Assert.Equal(2, response.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(3, response.GetProperty("schemaVersion").GetInt32());
     }
 
     [Fact]
@@ -146,6 +146,25 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Equal(["Applied"], Statuses(left));
         Assert.Equal("null", ChangeOf(left, list).GetProperty("fields").GetProperty("FolderId").GetProperty("t").GetString());
         Assert.Equal(HttpStatusCode.OK, await RestStatusAsync($"/api/lists/{list}")); // REST sees what sync wrote
+    }
+
+    [Fact]
+    public async Task A_rank_set_by_sync_is_stored_and_read_back_over_rest()
+    {
+        var folder = Guid.NewGuid();
+        var list = Guid.NewGuid();
+        await SyncAsync(Phone, CreateFolder(Phone, folder, "Home", 1000), CreateListIn(Phone, list, "Errands", folder, 1001));
+
+        var response = await SyncAsync(
+            Phone,
+            Op.Set(NextOpId(), Phone, At(Phone, 2000), 0, EntityKind.Folder, folder, Field.Rank, FieldValue.Of("V")),
+            Op.Set(NextOpId(), Phone, At(Phone, 2001), 0, EntityKind.List, list, Field.Rank, FieldValue.Of("k")));
+
+        Assert.Equal(["Applied", "Applied"], Statuses(response));
+        Assert.Equal("V", Field_(ChangeOf(response, folder), "Rank"));
+        Assert.Equal("k", Field_(ChangeOf(response, list), "Rank"));
+        using var rest = await client.GetAsync($"/api/lists/{list}", Ct);
+        Assert.Equal("k", JsonElement.Parse(await rest.Content.ReadAsStringAsync(Ct)).GetProperty("rank").GetString());
     }
 
     [Fact]

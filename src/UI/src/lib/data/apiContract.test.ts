@@ -90,6 +90,20 @@ describe.each(subjects)('the Api contract (%s)', (_name, make) => {
     expect((await api.patchList(list.id, { folderId: null })).folderId).toBeNull();
   });
 
+  it('ranks folders and lists, clears the rank, and keeps it through other edits', async () => {
+    const { api, list } = await withList();
+    const folder = await api.createFolder('Home');
+    expect(folder.rank).toBeNull();
+    expect(list.rank).toBeNull();
+
+    expect((await api.patchFolder(folder.id, { rank: 'V' })).rank).toBe('V');
+    expect((await api.patchList(list.id, { rank: 'k' })).rank).toBe('k');
+    expect((await api.patchList(list.id, { name: 'Chores' })).rank).toBe('k'); // absent: untouched
+    expect((await api.patchFolder(folder.id, { name: 'Work' })).rank).toBe('V');
+    expect((await api.patchList(list.id, { rank: null })).rank).toBeNull();
+    expect((await api.getFolders())[0]!.rank).toBe('V');
+  });
+
   it('refuses to put a list in a folder that does not exist or was deleted', async () => {
     const { api, list } = await withList();
     const gone = await api.createFolder('Gone');

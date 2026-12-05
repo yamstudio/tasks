@@ -4,11 +4,23 @@ import { firstList, groupLists } from './folderGroups';
 import type { FolderDto, ListDto } from './types';
 
 const stamp = '2027-01-01T00:00:00.000Z';
-const folder = (id: string, name: string): FolderDto => ({ id, name, createdAt: stamp, updatedAt: stamp });
-const list = (id: string, name: string, folderId: string | null = null): ListDto => ({
+const folder = (id: string, name: string, rank: string | null = null): FolderDto => ({
+  id,
+  name,
+  rank,
+  createdAt: stamp,
+  updatedAt: stamp,
+});
+const list = (
+  id: string,
+  name: string,
+  folderId: string | null = null,
+  rank: string | null = null,
+): ListDto => ({
   id,
   name,
   folderId,
+  rank,
   createdAt: stamp,
   updatedAt: stamp,
 });
@@ -55,6 +67,40 @@ describe('groupLists', () => {
     const { loose } = groupLists([], [list('b', 'Same'), list('a', 'Same')]);
 
     expect(loose.map((l) => l.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('manual order', () => {
+  it('orders folders, the lists in each, and the loose lists by their keys, not their names', () => {
+    const { groups, loose } = groupLists(
+      [folder('f1', 'Alpha', 'M'), folder('f2', 'Zulu', 'F')],
+      [
+        list('l1', 'A', 'f1', 'T'),
+        list('l2', 'B', 'f1', 'F'),
+        list('l3', 'Y', null, 'g'),
+        list('l4', 'Z', null, 'B'),
+      ],
+    );
+
+    expect(names(groups.map((g) => g.folder))).toEqual(['Zulu', 'Alpha']);
+    expect(names(groups[1]!.lists)).toEqual(['B', 'A']);
+    expect(names(loose)).toEqual(['Z', 'Y']);
+  });
+
+  it('puts what was never placed after what was, by name', () => {
+    const { groups, loose } = groupLists(
+      [folder('f1', 'Alpha'), folder('f2', 'Zulu', 'F'), folder('f3', 'Mid')],
+      [list('l1', 'B'), list('l2', 'A'), list('l3', 'Z', null, 'F')],
+    );
+
+    expect(names(groups.map((g) => g.folder))).toEqual(['Zulu', 'Alpha', 'Mid']);
+    expect(names(loose)).toEqual(['Z', 'A', 'B']);
+  });
+
+  it('keeps a list whose folder was deleted among the loose lists by its own key', () => {
+    const { loose } = groupLists([], [list('l1', 'Orphan', 'gone', 'B'), list('l2', 'Plain', null, 'A')]);
+
+    expect(names(loose)).toEqual(['Plain', 'Orphan']);
   });
 });
 

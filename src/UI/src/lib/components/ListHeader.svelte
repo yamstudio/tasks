@@ -1,6 +1,8 @@
 <script lang="ts">
   import { focusOnMount } from '../attach';
+  import type { Move } from '../data/rank';
   import type { FolderDto, ListDto } from '../data/types';
+  import { moveMenu } from './moveMenu';
   import OverflowMenu, { type MenuItem } from './OverflowMenu.svelte';
 
   interface Props {
@@ -9,8 +11,10 @@
     onrename: (name: string) => void;
     ondelete: () => void;
     onmove: (folderId: string | null) => void;
+    canReorder: (move: Move) => boolean;
+    onreorder: (move: Move) => void;
   }
-  let { list, folders, onrename, ondelete, onmove }: Props = $props();
+  let { list, folders, onrename, ondelete, onmove, canReorder, onreorder }: Props = $props();
 
   // A list whose folder was deleted keeps the stale id; it is shown (and picked) as "No folder".
   const current = $derived(folders.some((f) => f.id === list.folderId) ? list.folderId : null);
@@ -33,6 +37,7 @@
             ],
           },
         ]),
+    ...moveMenu(canReorder, onreorder),
     { label: 'Delete', danger: true, onselect: () => (mode = 'confirm-delete') },
   ]);
 

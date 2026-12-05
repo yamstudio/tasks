@@ -1,0 +1,94 @@
+/**
+ * Manual order for folders and lists (docs/design.md section 5): every folder and every list carries an optional sort
+ * key, plain ASCII compared as text. A key is a base-62 fraction (digits after the point), so there is always a key
+ * between two others and moving one item changes only that item, which is what makes order sync like any other field.
+ * Items never placed by hand have no key and sort after the ones that have, by name.
+ */
+
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const BASE = DIGITS.length;
+
+/** Keys longer than this are rebuilt for the whole group instead of growing further (the Core's limit is 64). */
+const MAX_KEY = 24;
+
+const digit = (key: string, i: number) => (i < key.length ? DIGITS.indexOf(key[i]!) : 0);
+
+/** A key strictly between `low` (null: the start) and `high` (null: the end). Needs `low < high`. */
+export function rankBetween(low: string | null, high: string | null): string {
+  const a = low ?? '';
+  if (high !== null && a >= high) throw new Error('rankBetween needs low < high.');
+  let out = '';
+  let bounded = high !== null;
+  for (let i = 0; ; i++) {
+    const lo = digit(a, i);
+    const hi = bounded ? digit(high!, i) : BASE;
+    if (hi - lo > 1) return out + DIGITS[(lo + hi) >> 1];
+    out += DIGITS[lo];
+    if (hi > lo) bounded = false; // already below `high`; only `low` constrains the rest
+  }
+}
+
+/** `count` increasing keys, well spaced, for placing a whole group at once. */
+export function spreadRanks(count: number): string[] {
+  const out: string[] = new Array<string>(count);
+  const fill = (from: number, to: number, low: string | null, high: string | null) => {
+    if (from > to) return;
+    const mid = (from + to) >> 1;
+    out[mid] = rankBetween(low, high);
+    fill(from, mid - 1, low, out[mid]!);
+    fill(mid + 1, to, out[mid]!, high);
+  };
+  fill(0, count - 1, null, null);
+  return out;
+}
+
+export interface Ranked {
+  id: string;
+  rank: string | null;
+}
+
+/** The order the sidebar shows a group in: keyed items by key, then the rest by name; ties go by id so every device agrees. */
+export function compareRanked(a: Ranked & { name: string }, b: Ranked & { name: string }): number {
+  if (a.rank !== null && b.rank !== null) {
+    if (a.rank !== b.rank) return a.rank < b.rank ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+  if (a.rank !== null) return -1;
+  if (b.rank !== null) return 1;
+  return a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1);
+}
+
+export type Move = 'top' | 'up' | 'down' | 'bottom';
+
+/** Where `id` ends up in `group` (already in display order) after `move`, or null if it would not change. */
+function targetIndex(group: Ranked[], id: string, move: Move): number | null {
+  const from = group.findIndex((x) => x.id === id);
+  if (from < 0) return null;
+  const to = move === 'top' ? 0 : move === 'bottom' ? group.length - 1 : move === 'up' ? from - 1 : from + 1;
+  return to < 0 || to >= group.length || to === from ? null : to;
+}
+
+export const canMove = (group: Ranked[], id: string, move: Move) => targetIndex(group, id, move) !== null;
+
+/**
+ * The key changes that perform `move` for `id` in `group` (display order): usually just the one item. If a neighbour
+ * has no key yet (a group nobody has ordered), or keys have grown long, the whole group gets fresh keys in the new
+ * order, once. Returns an empty list when the move does nothing.
+ */
+export function planMove(group: Ranked[], id: string, move: Move): { id: string; rank: string }[] {
+  const to = targetIndex(group, id, move);
+  if (to === null) return [];
+  const order = group.filter((x) => x.id !== id);
+  const moved = group.find((x) => x.id === id)!;
+  order.splice(to, 0, moved);
+
+  const before = order[to - 1]?.rank;
+  const after = order[to + 1]?.rank;
+  const neighboursKeyed = (to === 0 || before != null) && (to === order.length - 1 || after != null);
+  if (neighboursKeyed) {
+    const rank = rankBetween(before ?? null, after ?? null);
+    if (rank.length <= MAX_KEY) return [{ id, rank }];
+  }
+  const fresh = spreadRanks(order.length);
+  return order.map((x, i) => ({ id: x.id, rank: fresh[i]! })).filter((c, i) => order[i]!.rank !== c.rank);
+}

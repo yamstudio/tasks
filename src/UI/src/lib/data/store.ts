@@ -1,6 +1,7 @@
 import type { Api } from './api';
-import { firstList } from './folderGroups';
+import { firstList, groupLists } from './folderGroups';
 import { describeError, isNotFound } from './httpApi';
+import { canMove as canMoveRanked, planMove, type Move } from './rank';
 import { upsertSorted } from './taskOrder';
 import type {
   FolderDto,
@@ -102,6 +103,13 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
   let preferred: string | null = null;
   // Edits to one task run one after another, so the last edit is the last the server sees.
   const chains = new Map<string, Promise<void>>();
+
+  // The groups a folder or a list can be reordered within, in the order the sidebar shows them.
+  const folderOrder = () => groupLists(state.folders, state.lists).groups.map((g) => g.folder);
+  const listGroupOf = (id: string): ListDto[] | undefined => {
+    const { groups, loose } = groupLists(state.folders, state.lists);
+    return [...groups.map((g) => g.lists), loose].find((group) => group.some((l) => l.id === id));
+  };
 
   function set(change: Partial<AppState>) {
     state = { ...state, ...change };
@@ -513,13 +521,49 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
       }
     },
 
-    /** Puts a list in a folder, or (with null) takes it out of its folder. */
+    /**
+     * Puts a list in a folder, or (with null) takes it out of its folder. It lands last there: its old place among
+     * the lists of another folder means nothing, so its key is dropped and it sorts after the ones placed by hand.
+     */
     async moveList(id: string, folderId: string | null) {
-      const patch: PatchListRequest = { folderId };
+      const current = state.lists.find((l) => l.id === id);
+      const patch: PatchListRequest = current?.rank != null ? { folderId, rank: null } : { folderId };
       try {
         const saved = await api.patchList(id, patch);
         listsRev++;
         set({ lists: sortedByName(state.lists.map((l) => (l.id === id ? saved : l))) });
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    /** Whether the folder can move that way (false at the edge of its group), so a menu can leave the choice out. */
+    canMoveFolder: (id: string, move: Move) => canMoveRanked(folderOrder(), id, move),
+    canMoveList: (id: string, move: Move) => canMoveRanked(listGroupOf(id) ?? [], id, move),
+
+    /** Moves a folder up, down, to the top or to the bottom among the folders. */
+    async moveFolderTo(id: string, move: Move) {
+      const changes = planMove(folderOrder(), id, move);
+      try {
+        for (const change of changes) {
+          const saved = await api.patchFolder(change.id, { rank: change.rank });
+          listsRev++;
+          set({ folders: sortedByName(state.folders.map((f) => (f.id === change.id ? saved : f))) });
+        }
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    /** Moves a list up, down, to the top or to the bottom among the lists in the same folder (or outside any). */
+    async moveListTo(id: string, move: Move) {
+      const changes = planMove(listGroupOf(id) ?? [], id, move);
+      try {
+        for (const change of changes) {
+          const saved = await api.patchList(change.id, { rank: change.rank });
+          listsRev++;
+          set({ lists: sortedByName(state.lists.map((l) => (l.id === change.id ? saved : l))) });
+        }
       } catch (error) {
         fail(error);
       }

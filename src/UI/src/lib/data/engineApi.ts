@@ -35,6 +35,7 @@ function toFolder(state: WireState): FolderDto {
   return {
     id: state.id,
     name: fromText(state.fields.Name) ?? '',
+    rank: fromText(state.fields.Rank),
     createdAt: instant(state.createdAt),
     updatedAt: instant(state.updatedAt),
   };
@@ -45,6 +46,7 @@ function toList(state: WireState): ListDto {
     id: state.id,
     name: fromText(state.fields.Name) ?? '',
     folderId: state.fields.FolderId?.t === 'id' ? state.fields.FolderId.v : null,
+    rank: fromText(state.fields.Rank),
     createdAt: instant(state.createdAt),
     updatedAt: instant(state.updatedAt),
   };
@@ -153,7 +155,10 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
       run(() => {
         const folder = engine.get(id);
         if (!folder || folder.kind !== 'Folder' || folder.deleted) throw new NotFoundError();
-        if (patch.name != null) must(engine.patch('Folder', id, { Name: text(patch.name) }));
+        const fields: Fields = {};
+        if (patch.name != null) fields.Name = text(patch.name);
+        if (patch.rank !== undefined) fields.Rank = patch.rank === null ? nothing : text(patch.rank);
+        if (Object.keys(fields).length > 0) must(engine.patch('Folder', id, fields));
         return read(id, toFolder);
       }),
 
@@ -183,6 +188,7 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
           if (patch.folderId !== null) mustBeLiveFolder(patch.folderId);
           fields.FolderId = patch.folderId === null ? nothing : { t: 'id', v: patch.folderId };
         }
+        if (patch.rank !== undefined) fields.Rank = patch.rank === null ? nothing : text(patch.rank);
         must(engine.patch('List', id, fields));
         return read(id, toList);
       }),

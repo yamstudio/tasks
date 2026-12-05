@@ -22,6 +22,7 @@ public enum Field
     CompletedAt,
     TaskId,
     FolderId,
+    Rank,
 }
 
 public enum OpKind

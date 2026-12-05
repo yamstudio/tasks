@@ -4,7 +4,16 @@
 export type Kind = 'Folder' | 'List' | 'Task' | 'Step';
 
 export type Field =
-  'Name' | 'ListId' | 'Title' | 'Notes' | 'DueDate' | 'Starred' | 'CompletedAt' | 'TaskId' | 'FolderId';
+  | 'Name'
+  | 'ListId'
+  | 'Title'
+  | 'Notes'
+  | 'DueDate'
+  | 'Starred'
+  | 'CompletedAt'
+  | 'TaskId'
+  | 'FolderId'
+  | 'Rank';
 
 export type WireValue =
   | { t: 'null' }
@@ -80,4 +89,4 @@ export interface SyncResponse {
 }
 
 /** The newest schema this build of the app understands; a server reporting a higher one means "update the app". */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
