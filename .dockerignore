@@ -8,7 +8,6 @@
 !src/Core
 !src/WebApi
 !src/Migrate
-!src/Importer
 !src/Wasm
 !src/UI
 !scripts/publish-wasm.zsh

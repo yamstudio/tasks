@@ -1,5 +1,4 @@
-# Tasks on union (docs/union.md, docs/identities.md). Applied by the owner from a laptop, like the rest of this layer.
-# Everything here sits ALONGSIDE the Azure identities in main.tf; those go when the Azure hosting is retired (docs/releasing.md).
+# The identities for running Tasks on union (docs/identities.md, docs/hosting.md). Applied by the owner from a laptop, never by CI.
 # No secret anywhere: the deploy identity trusts one GitHub environment, and the sign-in registration is a public client.
 #
 # What union provides is in its docs/APP-CONTRACT.md and docs/DESIGN.md sections 3.3 and 13.5. Its tenant values (the API's client

@@ -1,18 +1,13 @@
+# Copy to terraform.tfvars (gitignored) and fill in. Names only here; the repository is public.
 subscription_id         = "00000000-0000-0000-0000-000000000000"
 tenant_id               = "00000000-0000-0000-0000-000000000000"
-web_resource_group      = "<resource group>"
+web_resource_group      = "<resource group holding the state account>"
 tfstate_storage_account = "<state storage account>"
 app_owner_object_id     = "00000000-0000-0000-0000-000000000000"
-sql_server_name         = "<sql server name>"
-# false until infra/ has been applied once from the laptop; see docs/identities.md.
-app_layer_applied       = false
-web_url                 = "https://<web app name>.<App Service domain>"
+github_repo             = "<owner>@<owner id>/<repo>@<repo id>" # the immutable OIDC subject form
 
-# Tasks on union (union.tf). Names only; the values come from union's outputs and the owner's tenant.
 union_label                  = "<label, ^[a-z][a-z0-9-]{1,23}$, same as the image's UNION_LABEL>"
 union_public_host            = "<label>.<union's domain>"
-union_api_client_id          = "<union identity layer: the API registration's client id>"
-union_images_container_id    = "<union platform output: images_container_id>"
-union_image_writer_role_name = "<union platform output: image_writer_role_name>"
-# tenant_id and app_owner_object_id above are reused for union. github_repo (the repository's immutable OIDC subject form)
-# decides which repository's `production` environment may deploy.
+union_api_client_id          = "<union identity layer output: api_client_id>"
+union_images_container_id    = "<union platform layer output: images_container_id>"
+union_image_writer_role_name = "<union platform layer output: image_writer_role_name>"

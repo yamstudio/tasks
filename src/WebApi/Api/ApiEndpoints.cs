@@ -127,7 +127,7 @@ public static class ApiEndpoints
             if (!string.IsNullOrWhiteSpace(q))
             {
                 var text = q.Trim();
-                // Case-insensitive like SQL Server's default was. Escape LIKE's wildcards so the text is matched literally.
+                // Case-insensitive. Escape LIKE's wildcards so the text is matched literally.
                 var pattern = "%" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
                     .Replace("_", "\\_", StringComparison.Ordinal) + "%";
                 query = query.Where(t => EF.Functions.ILike(t.Title, pattern, "\\")

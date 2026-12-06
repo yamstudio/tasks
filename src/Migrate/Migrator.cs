@@ -22,7 +22,7 @@ public static class Migrator
         {
             connection = DatabaseConnection.Resolve(configuration);
             // On union the database is a unix socket, which the guard counts as local; a TCP host elsewhere is refused.
-            DatabaseGuard.EnsureAllowed(connection, allowRemote: RemoteDatabase.IsAllowed(configuration));
+            DatabaseGuard.EnsureLocal(connection);
         }
         catch (InvalidOperationException e)
         {

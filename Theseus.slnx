@@ -3,9 +3,6 @@
   <Folder Name="/src/Core/">
     <Project Path="src/Core/YamStudio.Theseus.Core.csproj" />
   </Folder>
-  <Folder Name="/src/Importer/">
-    <Project Path="src/Importer/YamStudio.Theseus.Importer.csproj" />
-  </Folder>
   <Folder Name="/src/Migrate/">
     <Project Path="src/Migrate/YamStudio.Theseus.Migrate.csproj" />
   </Folder>

@@ -3,9 +3,7 @@ name: Tasks on union - status and rollback
 # Run by hand. `status` asks union which version runs (and which is kept as the previous one); `rollback` swaps the running
 # version with the previous one, and running it again swaps back. A rollback never changes the schema, so migrations stay
 # additive (docs/migrations.md). Both run in the approval-gated `production` environment, as the deploy does.
-#
-# The first `status` run after the identity layer is applied is also the check that union accepts the real deploy token, which
-# settles union's open item S11; see docs/union.md.
+# See docs/releasing.md.
 on:
   workflow_dispatch:
     inputs:
@@ -50,7 +48,7 @@ jobs:
           echo "::add-mask::$OBJECT_ID"
 
       - name: Ask union
-        uses: yamstudio/union/.github/actions/deploy@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
+        uses: yamstudio/union/.github/actions/deploy@f88928c3458427ebb863239dd2576e86eb90aed3
         with:
           command: ${{ inputs.command }}
           tenant-id: ${{ secrets.UNION_TENANT_ID }}

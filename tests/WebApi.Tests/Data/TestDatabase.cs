@@ -29,7 +29,7 @@ public class TestDatabase : IAsyncLifetime
         var baseConnection = Environment.GetEnvironmentVariable("TASKS_DB_CONNECTION")
             ?? throw new InvalidOperationException(
                 "TASKS_DB_CONNECTION is not set. Start the local database (scripts/dev-db.zsh up) and run: set -a; source ~/.config/tasks/dev-db.env; set +a");
-        DatabaseGuard.EnsureAllowed(baseConnection, allowRemote: false);
+        DatabaseGuard.EnsureLocal(baseConnection);
 
         serverConnection = new NpgsqlConnectionStringBuilder(baseConnection) { Database = "postgres", Pooling = false }.ConnectionString;
         ConnectionString = new NpgsqlConnectionStringBuilder(baseConnection) { Database = name }.ConnectionString;

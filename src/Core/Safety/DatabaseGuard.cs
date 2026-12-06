@@ -5,7 +5,7 @@ namespace YamStudio.Theseus.Core.Safety;
 
 /// <summary>
 /// Refuses database connection strings that point anywhere but this machine, so a development tool
-/// or test can never touch a real database by accident (docs/design.md section 11).
+/// or test can never touch a real database by accident (docs/hosting.md). Production is a unix socket, which is local.
 /// </summary>
 public static class DatabaseGuard
 {
@@ -46,14 +46,14 @@ public static class DatabaseGuard
         return server is not null && IsLocalServer(server);
     }
 
-    /// <summary>Throws unless <paramref name="allowRemote"/> is set or the connection string is local.</summary>
-    public static void EnsureAllowed(string connectionString, bool allowRemote)
+    /// <summary>Throws unless the connection string is local. There is no override.</summary>
+    public static void EnsureLocal(string connectionString)
     {
-        if (!allowRemote && !IsLocal(connectionString))
+        if (!IsLocal(connectionString))
         {
             throw new InvalidOperationException(
                 "Refusing to use a non-local database. Local development uses scripts/dev-db.zsh; "
-                + "a real database is only reachable from the deployed environment.");
+                + "production reaches its database over a unix socket on the host.");
         }
     }
 
