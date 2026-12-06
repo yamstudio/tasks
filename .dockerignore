@@ -1,0 +1,23 @@
+# Whitelist: the build context holds only what the image needs. Everything else (infra, tfvars, exports, backups, tests, docs, git
+# history, local state) never reaches a build, so it cannot end up in a layer.
+*
+!Theseus.slnx
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!src/Core
+!src/WebApi
+!src/Migrate
+!src/Importer
+!src/Wasm
+!src/UI
+!scripts/publish-wasm.zsh
+# Build output and local state inside the allowed folders.
+**/bin
+**/obj
+**/node_modules
+src/UI/dist
+src/UI/test-results
+src/UI/playwright-report
+src/UI/public/core
+src/Wasm/bin

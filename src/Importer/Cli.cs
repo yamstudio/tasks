@@ -1,12 +1,14 @@
 // One-time importer: reads the file written by scripts/convert-export.zsh and writes it to the database.
 // Usage: dotnet run --project src/Importer -- <converted.json> [-n|--dry-run] [--allow-remote]
-// The connection string comes from TASKS_DB_CONNECTION (scripts/dev-db.zsh). It refuses a non-local database
+// The connection string comes from TASKS_DB_CONNECTION (scripts/dev-db.zsh), or from PGHOST, PGUSER and PGDATABASE on union. It refuses a non-local database
 // unless the owner passes --allow-remote. Output is counts only: never task content.
 using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 using YamStudio.Theseus.Core.Safety;
+using YamStudio.Theseus.WebApi;
 using YamStudio.Theseus.WebApi.Data;
 
 namespace YamStudio.Theseus.Importer;
@@ -25,10 +27,14 @@ public static class Cli
         }
 
         var dryRun = flags.Contains("-n") || flags.Contains("--dry-run");
-        var connection = Environment.GetEnvironmentVariable("TASKS_DB_CONNECTION");
-        if (string.IsNullOrEmpty(connection))
+        string connection;
+        try
         {
-            Console.Error.WriteLine("TASKS_DB_CONNECTION is not set. Locally: set -a; source ~/.config/tasks/dev-db.env; set +a");
+            connection = DatabaseConnection.Resolve(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+        }
+        catch (InvalidOperationException e)
+        {
+            Console.Error.WriteLine(e.Message);
             return 2;
         }
 

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 using YamStudio.Theseus.Core.Safety;
@@ -7,9 +9,47 @@ using YamStudio.Theseus.WebApi.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// The connection string comes from the environment (see scripts/dev-db.zsh) and never from a file in the repo.
-var connectionString = builder.Configuration["TASKS_DB_CONNECTION"]
-    ?? throw new InvalidOperationException("TASKS_DB_CONNECTION is not set. Locally: set -a; source ~/.config/tasks/dev-db.env; set +a");
+// On union (docs/union.md) the platform sets APP_SOCKET, APP_DATA and APP_PUBLIC_URL for every app, and the edge is the only thing
+// that can reach the socket.
+var socketPath = builder.Configuration["APP_SOCKET"];
+var behindUnion = !string.IsNullOrEmpty(socketPath);
+if (behindUnion)
+{
+    // Kestrel does not clear a stale socket file left by a crashed container; a restart must not fail on it.
+    if (File.Exists(socketPath))
+    {
+        File.Delete(socketPath);
+    }
+    builder.WebHost.ConfigureKestrel(o => o.ListenUnixSocket(socketPath!));
+}
+
+// The app answers only to its own public host name. The probe and the edge both send it as the Host header.
+if (Uri.TryCreate(builder.Configuration["APP_PUBLIC_URL"], UriKind.Absolute, out var publicUrl) && publicUrl.Scheme == Uri.UriSchemeHttps)
+{
+    builder.Configuration["AllowedHosts"] = publicUrl.Host;
+}
+
+// The sign-in cookie's keys (PR 2) must survive a restart, and the root filesystem is read-only: they live in the data directory.
+if (builder.Configuration["APP_DATA"] is { Length: > 0 } dataDirectory)
+{
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+}
+
+// The edge sends X-Forwarded-Proto: https and sets X-Real-IP itself; X-Forwarded-For is never read. A unix socket has no remote
+// address, so the default "known proxies" check would skip the header: it is cleared, which is safe only because nothing but the edge
+// can reach the socket (union keeps it in a directory only the edge can enter).
+if (behindUnion)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+        o.KnownProxies.Clear();
+        o.KnownIPNetworks.Clear();
+    });
+}
+
+// The connection string comes from the environment (see scripts/dev-db.zsh; on union, the PG* variables) and never from a file in the repo.
+var connectionString = DatabaseConnection.Resolve(builder.Configuration);
 // A database that is not on this machine is reachable only when a person opts in for one command. Production talks to
 // Postgres over a unix socket, which counts as local. The ASP.NET environment name is not used: it defaults to Production.
 DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllowed(builder.Configuration));
@@ -23,6 +63,11 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(o => o.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_1);
 
 var app = builder.Build();
+
+if (behindUnion)
+{
+    app.UseForwardedHeaders();
+}
 
 // An exception nobody handles becomes a logged 500 with a problem body (never the exception text), and an empty 4xx/5xx
 // gets one too, so the clients always see the same error shape.
@@ -38,7 +83,20 @@ if (Directory.Exists(staticRoot))
     app.UseStaticUi(staticRoot);
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+// Healthy only when the database answers (docs/union.md: union probes this path over the socket, without sign-in). No detail in the body.
+app.MapGet("/health", async (TasksDbContext db, CancellationToken cancellationToken) =>
+{
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    timeout.CancelAfter(TimeSpan.FromSeconds(3));
+    try
+    {
+        return await db.Database.CanConnectAsync(timeout.Token) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (OperationCanceledException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapApi();
 app.MapOpenApi();
 if (Directory.Exists(staticRoot))

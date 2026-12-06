@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi\YamStudio.Theseus.WebApi.csproj" />
     <ProjectReference Include="..\..\src\Importer\YamStudio.Theseus.Importer.csproj" />
+    <ProjectReference Include="..\..\src\Migrate\YamStudio.Theseus.Migrate.csproj" />
   </ItemGroup>
 
 </Project>
