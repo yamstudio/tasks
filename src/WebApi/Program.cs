@@ -64,6 +64,13 @@ builder.Services.AddOpenApi(o => o.OpenApiVersion = Microsoft.OpenApi.OpenApiSpe
 
 var app = builder.Build();
 
+// Building the EF model takes seconds on a small CPU; do it at start so the first health probe is not the one that pays for it.
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    using var scope = app.Services.CreateScope();
+    _ = scope.ServiceProvider.GetRequiredService<TasksDbContext>().Model;
+});
+
 if (behindUnion)
 {
     app.UseForwardedHeaders();
@@ -83,17 +90,21 @@ if (Directory.Exists(staticRoot))
     app.UseStaticUi(staticRoot);
 }
 
-// Healthy only when the database answers (docs/union.md: union probes this path over the socket, without sign-in). No detail in the body.
-app.MapGet("/health", async (TasksDbContext db, CancellationToken cancellationToken) =>
+// Healthy only when the database answers (docs/union.md: union probes this path over the socket, without sign-in). No detail in the
+// response; the reason goes to the log, which the platform shows to the deploy job.
+app.MapGet("/health", async (TasksDbContext db, ILogger<Program> logger, CancellationToken cancellationToken) =>
 {
     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-    timeout.CancelAfter(TimeSpan.FromSeconds(3));
+    timeout.CancelAfter(TimeSpan.FromSeconds(4));
     try
     {
-        return await db.Database.CanConnectAsync(timeout.Token) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        await db.Database.OpenConnectionAsync(timeout.Token);
+        await db.Database.CloseConnectionAsync();
+        return Results.Ok(new { status = "ok" });
     }
-    catch (OperationCanceledException)
+    catch (Exception e) when (e is not OutOfMemoryException)
     {
+        HealthLog.Failed(logger, e.GetType().Name, e.Message);
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 });
