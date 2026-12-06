@@ -93,6 +93,23 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
 
+  # The image union will run (docs/union.md): built for the host's architecture (arm64, hence the Arm runner), saved the way a
+  # deployment uploads it, then checked against the platform's own contract: descriptor, the exact container flags, a throwaway
+  # Postgres, the migration twice, the health path over the socket. The union action is pinned to a commit.
+  image:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: podman build --tag localhost/tasks:ci .
+      - name: Archive it as a deployment does
+        run: podman save --format docker-archive localhost/tasks:ci | gzip -n > "$RUNNER_TEMP/tasks.tar.gz"
+      - name: Check the platform contract
+        uses: yamstudio/union/.github/actions/contract@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
+        with:
+          archive: ${{ runner.temp }}/tasks.tar.gz
+
   ui:
     timeout-minutes: 20
     runs-on: ubuntu-latest

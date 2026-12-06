@@ -11,12 +11,15 @@ namespace YamStudio.Theseus.WebApi.Tests.Data;
 /// A fresh, empty database on the local Postgres (scripts/dev-db.zsh, or a service container in CI),
 /// migrated with the real migrations and dropped afterwards. Refuses non-local servers.
 /// </summary>
-public sealed class TestDatabase : IAsyncLifetime
+public class TestDatabase : IAsyncLifetime
 {
     private readonly string name = "tasks_test_" + Guid.NewGuid().ToString("N")[..12];
     private string serverConnection = "";
 
     public string ConnectionString { get; private set; } = "";
+
+    /// <summary>False gives an empty database with no schema, for tests of the migration itself.</summary>
+    protected virtual bool MigrateOnInitialize => true;
 
     public TasksDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<TasksDbContext>().UseNpgsql(ConnectionString).Options);
@@ -32,14 +35,18 @@ public sealed class TestDatabase : IAsyncLifetime
         ConnectionString = new NpgsqlConnectionStringBuilder(baseConnection) { Database = name }.ConnectionString;
 
         await ExecuteOnServerAsync($"CREATE DATABASE \"{name}\"");
-        await using var db = CreateContext();
-        await db.Database.MigrateAsync();
+        if (MigrateOnInitialize)
+        {
+            await using var db = CreateContext();
+            await db.Database.MigrateAsync();
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
         NpgsqlConnection.ClearAllPools();
         await ExecuteOnServerAsync($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+        GC.SuppressFinalize(this);
     }
 
     private async Task ExecuteOnServerAsync(string sql)
@@ -49,4 +56,10 @@ public sealed class TestDatabase : IAsyncLifetime
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
+}
+
+/// <summary>A fresh database with no schema at all.</summary>
+public sealed class EmptyTestDatabase : TestDatabase
+{
+    protected override bool MigrateOnInitialize => false;
 }

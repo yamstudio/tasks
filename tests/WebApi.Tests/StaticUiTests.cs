@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 
+using YamStudio.Theseus.WebApi.Tests.Data;
+
 namespace YamStudio.Theseus.WebApi.Tests;
 
 /// <summary>The API also serves the built PWA from a folder next to it (invented files here).</summary>
-public sealed class StaticUiTests : IClassFixture<WebApplicationFactory<Program>>, IDisposable
+public sealed class StaticUiTests : IClassFixture<WebApplicationFactory<Program>>, IClassFixture<TestDatabase>, IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "theseus-ui-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly HttpClient client;
 
-    public StaticUiTests(WebApplicationFactory<Program> factory)
+    public StaticUiTests(WebApplicationFactory<Program> factory, TestDatabase database)
     {
         Directory.CreateDirectory(Path.Combine(root, "assets"));
         Directory.CreateDirectory(Path.Combine(root, "core"));
@@ -20,7 +22,7 @@ public sealed class StaticUiTests : IClassFixture<WebApplicationFactory<Program>
 
         client = factory.WithWebHostBuilder(b =>
         {
-            b.UseSetting("TASKS_DB_CONNECTION", "Host=127.0.0.1;Database=unused");
+            b.UseSetting("TASKS_DB_CONNECTION", database.ConnectionString);
             b.UseSetting("TASKS_UI_ROOT", root);
         }).CreateClient();
     }
