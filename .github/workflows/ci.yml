@@ -119,6 +119,14 @@ jobs:
         with:
           archive: ${{ runner.temp }}/tasks.tar.gz
           env-file: ${{ runner.temp }}/contract.env
+      # A release deploys this very archive (deploy.yml), so what is shipped is what passed the check. Kept one day.
+      - name: Keep the archive for the deploy
+        uses: actions/upload-artifact@v7
+        with:
+          name: tasks-image
+          path: ${{ runner.temp }}/tasks.tar.gz
+          if-no-files-found: error
+          retention-days: 1
 
   ui:
     timeout-minutes: 20

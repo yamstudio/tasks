@@ -1,0 +1,50 @@
+name: Tasks on union - status and rollback
+
+# Run by hand. `status` asks union which version runs (and which is kept as the previous one); `rollback` swaps the running
+# version with the previous one, and running it again swaps back. A rollback never changes the schema, so migrations stay
+# additive (docs/migrations.md). Both run in the approval-gated `production` environment, as the deploy does.
+#
+# The first `status` run after the identity layer is applied is also the check that union accepts the real deploy token, which
+# settles union's open item S11; see docs/union.md.
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: What to ask union
+        type: choice
+        options:
+          - status
+          - rollback
+        default: status
+
+permissions:
+  contents: read
+
+concurrency:
+  group: union-deploy
+  cancel-in-progress: false
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The identity trusts the environment, not a branch, so the branch is checked here: only master or a release tag.
+      - name: Require master or a v* tag
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/master | refs/tags/v[0-9]*) ;;
+            *) echo "Run this from master or a v* tag (got $GITHUB_REF)."; exit 1 ;;
+          esac
+
+      - name: Ask union
+        uses: yamstudio/union/.github/actions/deploy@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
+        with:
+          command: ${{ inputs.command }}
+          tenant-id: ${{ secrets.UNION_TENANT_ID }}
+          client-id: ${{ secrets.UNION_DEPLOY_CLIENT_ID }}
+          api-audience: ${{ secrets.UNION_API_AUDIENCE }}
+          deploy-url: ${{ secrets.UNION_DEPLOY_URL }}
