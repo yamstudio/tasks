@@ -102,7 +102,7 @@ public sealed class AppliedOp
     public DateTime AppliedAt { get; set; }
 }
 
-/// <summary>Maps a Microsoft Graph id to our id so re-importing is idempotent.</summary>
+/// <summary>Unused: nothing reads or writes it. To be dropped by a later migration.</summary>
 public sealed class ImportMap
 {
     public string Kind { get; set; } = "";
