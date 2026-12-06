@@ -59,5 +59,7 @@ LABEL union.label="$UNION_LABEL" \
       union.migrate='["/migrate/YamStudio.Theseus.Migrate"]' \
       union.public-paths="/manifest.webmanifest,/favicon.svg,/favicon.ico,/apple-touch-icon.png,/logo192.png,/logo512.png,/logo-maskable512.png"
 
-USER app
+# No USER line on purpose: the platform runs the container with --userns=keep-id, which makes the process the app's own unix user
+# (a uid in 20000 to 29999). An image USER can override that on some Podman versions, and the socket and /data would then belong to a
+# uid the host side cannot use. The files above are world-readable, so any uid can run the app.
 ENTRYPOINT ["/app/YamStudio.Theseus.WebApi"]
