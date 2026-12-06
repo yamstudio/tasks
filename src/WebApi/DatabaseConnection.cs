@@ -4,7 +4,7 @@ namespace YamStudio.Theseus.WebApi;
 
 /// <summary>
 /// Where the connection string comes from. Locally and in CI it is <c>TASKS_DB_CONNECTION</c> (scripts/dev-db.zsh). On union
-/// (docs/union.md) the platform injects the standard libpq variables instead, because a deploy cannot set a <c>TASKS_*</c> key:
+/// (docs/hosting.md) the platform injects the standard libpq variables instead, because a deploy cannot set a <c>TASKS_*</c> key:
 /// <c>PGHOST</c> is the unix-socket directory, <c>PGUSER</c> and <c>PGDATABASE</c> both the app's label, and there is no password
 /// (peer authentication).
 /// </summary>

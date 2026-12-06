@@ -8,7 +8,7 @@ using YamStudio.Theseus.WebApi.Tests.Data;
 
 namespace YamStudio.Theseus.WebApi.Tests;
 
-/// <summary>How the app behaves on union (docs/union.md): the platform's variables, the edge's headers, the health path.</summary>
+/// <summary>How the app behaves on union (docs/hosting.md): the platform's variables, the edge's headers, the health path.</summary>
 public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<TestDatabase>, IDisposable
 {
     private readonly string scratch = Path.Combine(Path.GetTempPath(), "theseus-union-" + Guid.NewGuid().ToString("N")[..8]);

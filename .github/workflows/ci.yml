@@ -56,7 +56,7 @@ jobs:
         run: terraform fmt -check -recursive infra
       - name: Validate (no backend, no credentials)
         run: |
-          for d in infra infra/identity; do
+          for d in infra/identity; do
             terraform -chdir="$d" init -backend=false -input=false -no-color
             terraform -chdir="$d" validate -no-color
           done
@@ -93,7 +93,7 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
 
-  # The image union will run (docs/union.md): built for the host's architecture (arm64, hence the Arm runner), saved the way a
+  # The image union will run (docs/hosting.md): built for the host's architecture (arm64, hence the Arm runner), saved the way a
   # deployment uploads it, then checked against the platform's own contract: descriptor, the exact container flags, a throwaway
   # Postgres, the migration twice, the health path over the socket. The union action is pinned to a commit.
   image:
@@ -115,7 +115,7 @@ jobs:
             echo "APP_ENTRA_OWNER_OBJECT_ID=$(uuidgen)"
           } > "$RUNNER_TEMP/contract.env"
       - name: Check the platform contract
-        uses: yamstudio/union/.github/actions/contract@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
+        uses: yamstudio/union/.github/actions/contract@f88928c3458427ebb863239dd2576e86eb90aed3
         with:
           archive: ${{ runner.temp }}/tasks.tar.gz
           env-file: ${{ runner.temp }}/contract.env

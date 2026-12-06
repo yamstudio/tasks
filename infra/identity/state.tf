@@ -1,11 +1,16 @@
-# The Terraform state storage: a private, versioned, Entra-only account with one container per layer.
+# The resource group is created and permissioned by hand and is only read here.
+data "azurerm_resource_group" "state" {
+  name = var.state_resource_group
+}
+
+# The Terraform state storage: a private, versioned, Entra-only account holding this layer's state.
 #
 # This layer creates the account that holds its own state, so the very first apply uses local state and is then
-# migrated (docs/identities.md, "First apply"). Losing this account loses the state: nothing here may be destroyed.
+# migrated (docs/identities.md, "From nothing"). Losing this account loses the state: nothing here may be destroyed.
 resource "azurerm_storage_account" "tfstate" {
   name                = var.tfstate_storage_account
-  resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
+  resource_group_name = data.azurerm_resource_group.state.name
+  location            = data.azurerm_resource_group.state.location
 
   account_kind             = "StorageV2"
   account_tier             = "Standard"
@@ -33,20 +38,9 @@ resource "azurerm_storage_account" "tfstate" {
   }
 }
 
-# This layer's own state. No CI identity may have any right on this container.
+# This layer's state. No CI identity may have any right on this container.
 resource "azurerm_storage_container" "tfstate_identity" {
   name                  = "tfstate-identity"
-  storage_account_id    = azurerm_storage_account.tfstate.id
-  container_access_type = "private"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-# The app layer's state (../theseus.tfstate). The CI identities get state roles on this container only.
-resource "azurerm_storage_container" "tfstate" {
-  name                  = var.tfstate_container
   storage_account_id    = azurerm_storage_account.tfstate.id
   container_access_type = "private"
 

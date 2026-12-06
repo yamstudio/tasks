@@ -57,5 +57,5 @@ if (( $#opt_r )); then
   dotnet ef database drop --force --project src/WebApi >/dev/null
 fi
 dotnet ef database update --project src/WebApi >/dev/null
-# TASKS_DEV_NO_AUTH signs in a fixed development owner instead of Entra; the app refuses to start with it on the platform (docs/union.md).
+# TASKS_DEV_NO_AUTH signs in a fixed development owner instead of Entra; the app refuses to start with it on the platform (docs/hosting.md).
 TASKS_DEV_NO_AUTH=1 ASPNETCORE_ENVIRONMENT=Development exec dotnet run --project src/WebApi --no-launch-profile --urls http://localhost:$port

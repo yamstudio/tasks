@@ -36,11 +36,9 @@ public sealed class DatabaseGuardTests
     }
 
     [Fact]
-    public void EnsureAllowed_throws_for_remote_unless_allowed()
+    public void EnsureLocal_throws_for_a_remote_database()
     {
-        const string Remote = "Host=db.example.test;Database=tasks";
-
-        Assert.Throws<InvalidOperationException>(() => DatabaseGuard.EnsureAllowed(Remote, allowRemote: false));
-        DatabaseGuard.EnsureAllowed(Remote, allowRemote: true);
+        Assert.Throws<InvalidOperationException>(() => DatabaseGuard.EnsureLocal("Host=db.example.test;Database=tasks"));
+        DatabaseGuard.EnsureLocal("Host=localhost;Database=tasks");
     }
 }

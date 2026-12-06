@@ -9,7 +9,7 @@ using YamStudio.Theseus.WebApi.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// On union (docs/union.md) the platform sets APP_SOCKET, APP_DATA and APP_PUBLIC_URL for every app, and the edge is the only thing
+// On union (docs/hosting.md) the platform sets APP_SOCKET, APP_DATA and APP_PUBLIC_URL for every app, and the edge is the only thing
 // that can reach the socket.
 var socketPath = builder.Configuration["APP_SOCKET"];
 var behindUnion = !string.IsNullOrEmpty(socketPath);
@@ -50,9 +50,8 @@ if (behindUnion)
 
 // The connection string comes from the environment (see scripts/dev-db.zsh; on union, the PG* variables) and never from a file in the repo.
 var connectionString = DatabaseConnection.Resolve(builder.Configuration);
-// A database that is not on this machine is reachable only when a person opts in for one command. Production talks to
-// Postgres over a unix socket, which counts as local. The ASP.NET environment name is not used: it defaults to Production.
-DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllowed(builder.Configuration));
+// Only a database on this machine is accepted. Production talks to Postgres over a unix socket, which counts as local.
+DatabaseGuard.EnsureLocal(connectionString);
 // Retry is kept: a retry re-runs a whole unit of work, and every write goes through TasksDbContext.InSerializedWriteAsync
 // (a manual transaction cannot be retried by itself), so the rule still holds. Npgsql retries its own transient errors.
 builder.Services.AddDbContext<TasksDbContext>(o => o.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
@@ -92,7 +91,7 @@ if (Directory.Exists(staticRoot))
     app.UseStaticUi(staticRoot);
 }
 
-// Healthy only when the database answers (docs/union.md: union probes this path over the socket, without sign-in). No detail in the
+// Healthy only when the database answers (docs/hosting.md: union probes this path over the socket, without sign-in). No detail in the
 // response; the reason goes to the log, which the platform shows to the deploy job.
 app.MapGet("/health", async (TasksDbContext db, ILogger<Program> logger, CancellationToken cancellationToken) =>
 {

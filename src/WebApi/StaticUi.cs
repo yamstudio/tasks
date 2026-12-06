@@ -4,7 +4,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace YamStudio.Theseus.WebApi;
 
-/// <summary>Serves the built PWA from the API (one App Service for both).</summary>
+/// <summary>Serves the built PWA from the API (one process for both).</summary>
 public static class StaticUi
 {
     public static void UseStaticUi(this WebApplication app, string root)

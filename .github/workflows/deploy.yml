@@ -6,7 +6,7 @@ name: Deploy Tasks to union
 # The path: CI (ci.yml, reused below) builds the arm64 image, saves it as a docker archive and checks it against union's app
 # contract, and keeps that archive. One approval of the `production` environment then covers the schema change and the deploy:
 # union uploads nothing itself, it takes the archive this job puts in its storage, dumps the database, runs the app's migrate
-# executable with no network, switches, and probes /health (docs/union.md).
+# executable with no network, switches, and probes /health (docs/hosting.md).
 on:
   release:
     types: [published]
@@ -128,7 +128,7 @@ jobs:
 
       - name: Deploy to union
         id: union
-        uses: yamstudio/union/.github/actions/deploy@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
+        uses: yamstudio/union/.github/actions/deploy@f88928c3458427ebb863239dd2576e86eb90aed3
         with:
           archive: ${{ runner.temp }}/image/tasks.tar.gz
           tenant-id: ${{ secrets.UNION_TENANT_ID }}

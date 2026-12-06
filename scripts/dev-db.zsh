@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
 # Local development database: a throwaway Postgres 17 container run by Podman. Idempotent.
 # The generated password and the connection string live OUTSIDE the repository, in
-# ~/.config/tasks/dev-db.env (mode 600); load it with `set -a; source <file>; set +a` before running the API or importer.
-# Production uses a unix socket and no password; this container is TCP on loopback only. Design: docs/design.md sections 4 and 11. Never point anything at a non-local database.
+# ~/.config/tasks/dev-db.env (mode 600); load it with `set -a; source <file>; set +a` before running the API or the tests.
+# Production uses a unix socket and no password; this container is TCP on loopback only. Design: docs/design.md. Never point anything at a non-local database.
 #
 #   up       create (if needed) and start the container, then create the `tasks` database
 #   down     stop the container (data kept in the volume)
@@ -46,7 +46,7 @@ exists() {
 }
 
 ensure_envfile() {
-  # An env file from the SQL Server days has no PGPASSWORD: keep it as .old and write a new one.
+  # An env file without PGPASSWORD is incomplete: keep it as .old and write a new one.
   if [[ -f $ENVFILE ]] && grep -q '^PGPASSWORD=' $ENVFILE; then
     return 0
   fi

@@ -11,7 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace YamStudio.Theseus.WebApi;
 
 /// <summary>
-/// Who may use the app (docs/union.md). Union does not sign anyone in, so the app does: OpenID Connect, authorization code with PKCE,
+/// Who may use the app (docs/hosting.md). Union does not sign anyone in, so the app does: OpenID Connect, authorization code with PKCE,
 /// as a public client (no secret exists), for one tenant and one owner. Everything except <see cref="AnonymousPaths"/> needs a session
 /// whose tenant and object id are the configured ones; an API call without one is a 401, never a redirect.
 /// </summary>

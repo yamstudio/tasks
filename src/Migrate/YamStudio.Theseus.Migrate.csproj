@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The image's migrate executable (docs/union.md): union runs it before a new version starts, with no network, as the app's own
+  <!-- The image's migrate executable (docs/hosting.md): union runs it before a new version starts, with no network, as the app's own
        user. It applies the EF migrations and exits; it is safe to run twice. -->
   <ItemGroup>
     <ProjectReference Include="..\WebApi\YamStudio.Theseus.WebApi.csproj" />

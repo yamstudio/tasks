@@ -1,6 +1,6 @@
 # Offline editing and sync
 
-Status: draft v1, 2026-12-02; implemented 2026-12-04 (section 13). This is the one hard part of the app, so it is specified in detail and kept small. Read [`design.md`](design.md) first.
+This is the one hard part of the app, so it is specified in detail and kept small. Read [`design.md`](design.md) first.
 
 ## 1. What it must guarantee
 
@@ -28,7 +28,7 @@ kind: create | set | delete
 
 - `opId`: UUID, the idempotency key.
 - `clock`: a hybrid logical clock (below).
-- `baseSeq`: the cursor the device had when it made the change. **Reserved:** the conflict rules below are decided by clocks alone and do not use it; it may be dropped before the sync layer ships.
+- `baseSeq`: the cursor the device had when it made the change. The conflict rules below are decided by clocks alone and do not use it.
 - `create` carries the initial field values; `set` changes one field; `delete` tombstones the entity.
 
 ### Hybrid logical clocks
@@ -41,11 +41,11 @@ A clock value is `(wallMillis, counter, deviceId)`, compared in that order. A de
 |---|---|
 | Two `set`s on the same field | The one with the greater clock wins (per-field last writer wins). Fields are independent: editing the title on the phone and the due date on the desktop both survive. |
 | Same operation delivered twice | The second is acknowledged and ignored (`AppliedOp`). |
-| `set` or `create` versus a `delete` of the same entity | **The greatest clock decides** (decided 2026-12-04, replacing "edit wins via `baseSeq`"). Whether an entity is deleted is a register holding the greatest clock among its create, set and delete operations: an edit later than the delete revives it, an edit earlier than the delete is stored in the fields but does not revive it, and a delete older than an edit does not delete. The typed text of an earlier edit is therefore never lost, only hidden with the deleted entity. Order-independent, so it needs no server state. |
+| `set` or `create` versus a `delete` of the same entity | **The greatest clock decides.** Whether an entity is deleted is a register holding the greatest clock among its create, set and delete operations: an edit later than the delete revives it, an edit earlier than the delete is stored in the fields but does not revive it, and a delete older than an edit does not delete. The typed text of an earlier edit is therefore never lost, only hidden with the deleted entity. Order-independent, so it needs no server state. |
 | A child (step, task) whose parent is deleted | Nothing revives the parent implicitly. The child is hidden with it; only an operation on the parent itself revives it. |
 | `delete` of something already deleted | No-op. |
 | Operation for an unknown entity (non-`create`) | Rejected with a clear error; the client reports it in a "sync issues" list and keeps the operation for inspection, not silently dropped. |
-| Manual order | Lists and folders only: an optional `Rank` text field (`docs/design.md` section 5), merged last-writer-wins like any other field; a move rewrites one item, so concurrent moves of different items never conflict. Tasks have no manual order (owner decision, 2026-12-03). |
+| Manual order | Lists and folders only: an optional `Rank` text field (`docs/design.md` section 5), merged last-writer-wins like any other field; a move rewrites one item, so concurrent moves of different items never conflict. Tasks have no manual order. |
 
 No rule needs user interaction. Anything the rules reject appears in a visible sync-issues list rather than being discarded.
 
@@ -86,26 +86,26 @@ iOS has no background sync: changes made with no signal upload the next time the
 | Edit offline on phone, delete on desktop | The later clock decides: an edit made after the delete revives the task; an edit made before it stays on the deleted task. |
 | Phone clock is days ahead | Server rejects operations beyond the drift bound, and the client shows a clear "check your device clock" issue. |
 | Local storage evicted | Only unsynced operations are lost; the replica is rebuilt from the server. Mitigations: install to the Home Screen, request persistent storage, sync promptly, show the pending count. |
-| Server schema newer than the cached app | The sync response carries a version; the client refuses to sync and prompts for an update instead of corrupting data. Any change to the synced entities or fields (a new entity, a new field) bumps `Meta.SchemaVersion` (the seed in `TasksDbContext`, applied by the migration) and `SCHEMA_VERSION` in `src/UI/src/lib/sync/wire.ts` together. Folders made it 2. |
+| Server schema newer than the cached app | The sync response carries a version; the client refuses to sync and prompts for an update instead of corrupting data. Any change to the synced entities or fields (a new entity, a new field) bumps `Meta.SchemaVersion` (the seed in `TasksDbContext`, applied by the migration) and `SCHEMA_VERSION` in `src/UI/src/lib/sync/wire.ts` together. |
 | Reordered or duplicated delivery in any combination | Same final state (property test). |
 
 ## 7. Client storage
 
 IndexedDB stores: `replica` (folders, lists, tasks, steps keyed by id, tombstones included), `outbox` (operations in order), `meta` (device id, clock, cursor, schema version, last-synced time, sync issues). The Cache API (via the service worker) holds only the app shell, including the WASM runtime, so the app opens with no network.
 
-### iOS notes (verify in the spike on the real device)
+### iOS notes
 
 - A page in a browser tab can have its storage evicted after about a week of non-use. An app added to the Home Screen has its own, more durable storage. Every iOS browser, including Edge, uses WebKit here. Installing is a setup step, and the app should detect it is running in a plain tab and say so.
 - Storage inside the installed app is separate from the browser's, so the first launch syncs from scratch.
-- Sign-in inside an installed iOS web app can behave differently from a tab (see `design.md` section 7).
+- Sign-in inside an installed iOS web app can behave differently from a tab, so check it on a phone after a change to sign-in or the host name.
 
 ## 8. The core library and WASM
 
 The core is pure C#: `Apply(state, op)`, clock functions, validation, rebase. No I/O, no clocks read from the system (time is passed in), no randomness (ids are passed in), so it is deterministic and testable. The server calls it directly; the browser calls it through the .NET WebAssembly runtime with data crossing as JSON strings.
 
-**Implemented** in `src/Core/Sync`: `Hlc` (clock, `Send`, `Receive`, fixed-width string form that sorts like the clock), `Op` and `FieldValue` (a closed set of value types), `FieldRules` (fields per entity, required fields, validation and normalization: titles trimmed, empty notes become null, instants cut to milliseconds), `OpApplier.Apply` (the conflict rules; returns the new state, whether anything changed, which fields changed, or a rejection reason) and `ClocksJson` (the `Clocks` column: field name to clock string, plus `_life` for the delete register). Never-written fields have no clock, so an imported row's `{}` is older than any real operation. Referential checks (does the parent exist) are the caller's foreign keys, not Core's. Tests include FsCheck property tests: any delivery order with duplicates converges, and the result matches a clock-maximum oracle.
+**Implemented** in `src/Core/Sync`: `Hlc` (clock, `Send`, `Receive`, fixed-width string form that sorts like the clock), `Op` and `FieldValue` (a closed set of value types), `FieldRules` (fields per entity, required fields, validation and normalization: titles trimmed, empty notes become null, instants cut to milliseconds), `OpApplier.Apply` (the conflict rules; returns the new state, whether anything changed, which fields changed, or a rejection reason) and `ClocksJson` (the `Clocks` column: field name to clock string, plus `_life` for the delete register). Never-written fields have no clock, so a row with `{}` is older than any real operation. Referential checks (does the parent exist) are the caller's foreign keys, not Core's. Tests include FsCheck property tests: any delivery order with duplicates converges, and the result matches a clock-maximum oracle.
 
-**Decided: NetWasm.** `src/Wasm` compiles the Core sources into one module and exports `apply` and `tick`, strings in and out (the JSON of `Core/Sync/SyncJson.cs`). `scripts/test-wasm.zsh` publishes it and runs `tests/vectors/apply.json` against it; the C# core runs the same file. Desktop Chromium results from the comparison spike (same Core, 200 generated scenarios, byte-identical output): NetWasm about 284 KB Brotli, about 85 ms to boot, about 1 ms per scenario; Mono interpreter 1.5 MB and about 6 ms; Mono AOT 2.0 MB and about 2.4 ms. NetWasm is pre-1.0 and the risk is accepted. The repo uses one .NET SDK for everything (`global.json`), installed from Microsoft's `dotnet-install` script into `~/.dotnet`; the distro package is not used. Still to verify on the phone with the first deployed PWA shell: measure the runtime download size and cold start, confirm the service worker caches it for offline use, and check the airplane-mode edit, kill, reopen and later sync sequence. If it fails, port the core to TypeScript and keep both implementations honest with shared JSON test vectors.
+`src/Wasm` compiles the Core sources into one NetWasm module and exports `apply` and `tick`, strings in and out (the JSON of `Core/Sync/SyncJson.cs`). `scripts/test-wasm.zsh` publishes it and runs `tests/vectors/apply.json` against it; the C# core runs the same file. NetWasm is pre-1.0 and the risk is accepted: if it fails, port the core to TypeScript and keep both honest with the shared vectors. The repo uses one .NET SDK (`global.json`), installed with Microsoft's `dotnet-install` script into `~/.dotnet`.
 
 ## 9. UI states
 
@@ -122,17 +122,9 @@ The core is pure C#: `Apply(state, op)`, clock functions, validation, rebase. No
 - API integration tests of `/api/sync` against a real database.
 - No real data in any test.
 
-## 11. Staging
+## 11. Implementation
 
-1. The data model is sync-ready from the start (client ids, clocks, tombstones, `Seq`), and the online-only app writes through the same core rules.
-2. After the spike, add the replica, outbox and sync loop. This ships only when the fault tests pass.
-3. Do not add features to the sync layer. Anything not in this document is out of scope for it.
-
-## 12. Inspiration
-
-The per-object revision idea (a write must name the version it is based on, so stale writes are detected) is how Wunderlist's public API handled concurrent updates; here per-field clocks play that role: they resolve every concurrent write without rejecting any.
-
-## 13. As built (2026-12-04)
+Do not add features to the sync layer: anything not in this document is out of scope for it.
 
 **Server.** `POST /api/sync` (`src/WebApi/Api/SyncEndpoint.cs`, tests in `SyncTests`): section 4, with a 500-operation cap per request, pages of 500 changed rows (`hasMore`), per-operation results (`Applied`, `Unchanged`, `Duplicate`, `Rejected` with reason), and `schemaVersion`. A refused operation is not stored in `AppliedOp`, so it can be corrected and sent again under the same id.
 
@@ -140,7 +132,7 @@ The per-object revision idea (a write must name the version it is based on, so s
 
 **Triggers** (`triggers.ts`): app open, `online`, window focus, the page becoming visible, and every 60 s while visible; each calls `syncNow`, which cancels a pending retry timer. iOS has no background sync.
 
-**Reading and writing from the UI.** `engineApi.ts` implements the store's `Api` over the engine, so the store, the components and their tests did not change. `apiContract.test.ts` runs one set of expectations against the in-memory fake and against the engine API (with both cores), so the two cannot drift. When a sync brings data the person did not make here, the store refreshes what is on screen without resetting the selection.
+**Reading and writing from the UI.** `engineApi.ts` implements the store's `Api` over the engine, so the store and the components do not know which one they use. `apiContract.test.ts` runs one set of expectations against the in-memory fake and against the engine API (with both cores), so the two cannot drift. When a sync brings data the person did not make here, the store refreshes what is on screen without resetting the selection.
 
 **One window.** Only one window may run the engine (a Web Lock, `tabLock.ts`): two would share one IndexedDB and one device id with separate clocks. A second window runs online-only, against the REST API, and says so.
 
@@ -152,13 +144,12 @@ The per-object revision idea (a write must name the version it is based on, so s
 
 **Constraints found.** Service workers and `crypto.randomUUID` need a secure context, so the offline layer needs HTTPS (or `localhost`); over plain http the app still works but without a service worker. Files in `public/core/` are integrity-checked by the module: they must never be reformatted (they are in `.prettierignore` and the lint ignores). The core is copied there by `npm run wasm` (publish with `scripts/publish-wasm.zsh`) and is gitignored; CI publishes it before the tests and the e2e run.
 
-### The iOS check (passed on the live site, 2026-12-04)
+### The iOS check
 
-Aim: confirm on a real iPhone, in the installed app, what section 8 lists. It passed against the deployed app; this procedure stays as the way to repeat it (for example after a change that touches the service worker, the WebAssembly loader or the drawer). Use a scratch database with invented data, never the dev database, and never expose the dev database to the internet (a local API has no sign-in; Easy Auth exists only on the hosted site).
+Run it on a real iPhone, in the installed app, after a change to the service worker, the WebAssembly loader, sign-in, the host name or the drawer.
 
-1. `npm run wasm` in `src/UI`, then `scripts/dev-api.zsh -d tasks_ios -r -p 5291` and, in `src/UI`, `TASKS_UI_PORT=5276 TASKS_API_URL=http://localhost:5291 npm run build && npx vite preview --host` (the preview proxies `/api`).
-2. Put an HTTPS URL in front of the preview (a tunnel or `tailscale serve`; the owner's choice, because it makes the scratch app reachable from outside).
-3. On the phone: open the URL in Safari, Share, Add to Home Screen, open the installed app.
-4. Open the diagnostics page: the core should start (note the time and download behaviour), the self-test should pass, "Installed app" should read yes, storage should be kept. Create a list and tasks.
-5. Airplane mode: add and complete tasks, force-quit the app, reopen it still in airplane mode (the shell and the data must load), confirm the pending count, turn the network on and confirm it syncs.
-6. If the core fails to load or the self-test fails on iOS, the fallback is the TypeScript port with the shared vectors (section 8).
+1. Open the app in Safari, sign in, Share, Add to Home Screen, and open the installed app.
+2. On the diagnostics page: the core starts, the self-test passes, "Installed app" reads yes and storage is kept.
+3. In airplane mode, add and complete a task, force-quit, reopen (the app and data must load), check the pending count, then reconnect and confirm it syncs.
+
+To try an unreleased build, serve it with a scratch database holding invented data (`scripts/dev-api.zsh -d tasks_ios -r`, `npx vite preview --host`) behind an HTTPS tunnel the owner chooses; the development API has no sign-in, so never expose a database with real data.

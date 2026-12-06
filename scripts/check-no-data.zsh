@@ -45,7 +45,7 @@ main() {
     '-E'  '"@odata\.(context|nextLink|deltaLink)"'        'looks like raw Graph JSON'
     '-iE' '(tenant|client|subscription).*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' 'tenant, client or subscription id'
     '-E'  '(Password|Pwd)=[^;[:space:]]{4,}'              'looks like a connection string password'
-    '-E'  '\.(database\.windows|azurewebsites)\.net'      'names an Azure host'
+    '-E'  '\.blob\.core\.windows\.net'                     'names an Azure storage host'
   )
 
   local f text i rc

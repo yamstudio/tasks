@@ -5,9 +5,9 @@ import type { SyncResponse } from './wire';
  * POST /api/sync over fetch. A network failure or a timeout throws as it is (a TypeError or DOMException): the
  * outcome is unknown and the engine keeps everything. An HTTP error becomes an `HttpFailure` with its status.
  *
- * The host's sign-in (App Service authentication) answers an expired session with a redirect to the login page, not a
- * 401. Redirects are therefore not followed: a redirect, or a 200 that is a web page instead of JSON, is reported as
- * a 401 so the engine can say "sign in again" instead of retrying as if the network were down.
+ * The server answers an expired session with 401. Something in between (a proxy, a captive portal) may answer with a
+ * redirect or a web page instead, so redirects are not followed: a redirect, or a 200 that is not JSON, is reported as
+ * a 401 too, and the engine says "sign in again" instead of retrying as if the network were down.
  */
 export function createHttpTransport(
   options: { fetch?: typeof fetch; baseUrl?: string; timeoutMs?: number } = {},
