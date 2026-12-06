@@ -18,14 +18,14 @@ As of 2026-12-05 (latest release v0.4.0). **Done:** design, guardrails, CI, the 
 
 **Next, in order** (ask before designing anything with real tradeoffs):
 1. Cleanup from the 2026-12-05 triage, in small themed PRs: correctness and API hardening (merged), then accessibility, docs and repo hygiene, a modern-C# pass (enums, options class, projections, `internal` types, central package versions), and the split of `store.ts` plus test structure. Dragging a list into a folder (so the "Move to folder" menu entry can go) needs a shared drag controller; the store side is ready (`docs/design.md` section 5).
-2. Decide the backup destination (required before the production import).
-3. The production import is a deliberate, owner-initiated step (final export, `scripts/convert-export.zsh`, then `src/Importer` with `--allow-remote`); never run it unasked.
+2. Keep a second copy of the Azure data dump and prove union's backup and a restore (required before the old Azure stack is destroyed). Production holds real data; it is not empty.
+3. The data move to union is a deliberate, owner-run step with throwaway tooling kept outside the repo (`docs/union.md` section 8); never run it, or touch Azure or union, unasked.
 
 **Hosting facts.** The plan stays on B1 (an in-place move to F1 via `app_service_sku` was tried and could not be applied). Linux plan in a region chosen with `web_location` (App Service quota is per region, and the resource group's own region had none; the region lives in the gitignored tfvars). New repos get GitHub's immutable OIDC subject (`repo:<owner>@<id>/<repo>@<id>`), so the identity tfvars `github_repo` uses that form. The migration identity has only `db_ddladmin`, `db_datareader` and `db_datawriter`, so no migration may need `ALTER DATABASE` (`docs/migrations.md`).
 
 **What the export showed** (general terms; the numbers stay local): `docs/import.md` section 7. Key points: notes plain text, date-only due dates, subtasks almost unused, no recurrence, categories or attachments, one very large mostly-completed list (the UI must stay instant on lists of several thousand items), and migrated tasks carry the migration day as creation time (originals lost, completion times kept).
 
-**Open decisions** (`docs/design.md` section 15): backup destination (none for now while production is empty; required before the production import); the CLI alias. Tiers are decided: Azure SQL Basic, App Service Linux B1.
+**Open decisions** (`docs/design.md` section 15): backup destination (the real data is dumped outside the repo; a proven restore on union is required before the Azure stack is destroyed); the CLI alias. Tiers are decided: Azure SQL Basic, App Service Linux B1.
 
 **State on the owner's machine** (not in the repo; never commit or paste values): the raw export under `~/.local/share/tasks/export/`; `~/.config/tasks/export.env`; gitignored `infra/identity/terraform.tfvars` and `backend.hcl`. The identity layer is applied: the state storage account and containers, the `theseus-export` app registration, and four CI identities (plan, infra, deploy, migrate) with their resource grants (part two applied). The app layer is applied and the latest release is live. Remote state is in use. Installed: .NET SDK 11 (from Microsoft's install script into `~/.dotnet`), Podman, Node 26, Terraform, `az`, `jq`.
 

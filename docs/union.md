@@ -1,10 +1,10 @@
 # Moving Tasks to union
 
-Status: **plan approved by the owner (2026-12-06); nothing implemented yet.** This file is the single source of truth for a change that spans several PRs. A session that picks up any one of them must read it first and update the progress log (section 13) in the same PR.
+Status: **plan approved by the owner (2026-12-06); PRs 1 and 2 merged, PR 3 in review, PR 4 to do.** This file is the single source of truth for a change that spans several PRs. A session that picks up any one of them must read it first and update the progress log (section 13) in the same PR.
 
 ## 1. What and why
 
-Tasks runs today on Azure SQL plus App Service (`docs/releasing.md`, `docs/identities.md`). The owner built **union** (public repo `yamstudio/union`), a shared single-VM host, to stop paying per app. Tasks is the **pilot tenant**: its production database is still empty, so the move costs no data. The goal is that a release tag builds an image, uploads it, and union runs it rootless behind its edge, with its own Postgres role and database, and Entra as the only auth.
+Tasks runs today on Azure SQL plus App Service (`docs/releasing.md`, `docs/identities.md`). The owner built **union** (public repo `yamstudio/union`), a shared single-VM host, to stop paying per app. Tasks is the **pilot tenant**. **Its production database holds real data** (an earlier version of this file said it was empty; that was wrong), so the move carries the data across (section 8) and nothing on Azure is destroyed until a backup of that data is proven loadable. The goal is that a release tag builds an image, uploads it, and union runs it rootless behind its edge, with its own Postgres role and database, and Entra as the only auth.
 
 Out of scope: the data model, the sync protocol, the UI behaviour. They must not change except where a section below says so.
 
@@ -55,9 +55,10 @@ Then, here: `docs/design.md`, `docs/sync.md`, `docs/migrations.md`, `docs/releas
 5. **Dev and test skip auth** with `TASKS_DEV_NO_AUTH=1`, signing in a fixed fake owner so the owner check, the 401 rule and the anonymous exceptions still run. It fails closed: the app **exits at startup if the flag is set and `APP_SOCKET` is present** (union always sets it; a deploy cannot unset it), and union cannot inject a `TASKS_*` key. A test covers both. `DatabaseGuard` cannot be the guard here: it treats a unix socket as local, which is exactly production.
 6. Migrations run as a **small separate `Migrate` project** in the image (not an EF bundle), referenced by `union.migrate`. It must be idempotent.
 7. The connection comes from `PG*` (Npgsql reads them), because `TASKS_DB_CONNECTION` cannot be injected. The guard and the importer accept this form.
-8. **Production import is one-time and manual**: the owner uploads the converted seed to storage, runs a script on the host as the app's user (union run-command), then deletes the seed **and its blob versions** (the platform storage keeps versions and soft-deletes for 14 days). No import code in the app. Backup must be enabled and a restore tested first.
+8. **The data move is one-time and manual, and checks in no tooling** (owner decision, 2026-12-06). The owner dumps the Azure SQL tables, a throwaway converter makes one self-checking SQL file, the owner uploads it encrypted to a one-time container made and deleted in the portal, and a small run-command script on the host downloads it with the VM's own identity and loads it as the app's user over the Postgres socket (the host has no SSH). Details, scripts and rehearsals live outside the repo (section 8). No import code in the app.
 9. Image build: UI and WASM stage on `$BUILDPLATFORM` (needs Node, the .NET SDK and zsh, because `npm run wasm` runs a zsh script), API published with `-a $TARGETARCH` (no emulation), runtime stage on the ASP.NET image, non-root, world-readable files.
 10. Deploy path: union's pinned `deploy` and `contract` actions; the `production` environment gets a required reviewer, so one approval covers schema and deploy. Rollback by `workflow_dispatch` uses `POST /v1/rollback`.
+11. **Retiring the Azure stack** (owner, 2026-12-06): the old deploy path and the old identities may be broken, removed or reused in code before the new service is up, **provided the production data is backed up first**. Applying Terraform and touching cloud resources stay the owner's. In PR 3 the Azure workflows' deploy path is already replaced (it could not work with the Postgres code); the old identities and the app layer stay until the owner's checklist in PR 4.
 
 ## 6. The four PRs
 
@@ -84,13 +85,19 @@ Order matters. 1 and 2 are testable without the real tenant. 3 needs the owner t
 - Manual, before cutover (union S8): sign in from the installed iOS app at the new origin with a throwaway label.
 
 - PR 2 as built: `src/WebApi/SignIn.cs` (OIDC code flow with PKCE, public client, no secret, `ResponseMode` query; cookie `__Host-tasks`, Lax, 8 h, no sliding; middleware gate for everything except `SignIn.AnonymousPaths`: `/health`, `/signin`, the icons and the manifest; 401 for `/api`; `tid` and `oid` checked at sign-in and on every request; `Sec-Fetch-Site` CSRF check on non-GET `/api`; `/signin` endpoint for the "Sign in again" link; `/signin-oidc` is the callback). Dev switch `TASKS_DEV_NO_AUTH=1` signs in a fixed fake owner (`scripts/dev-api.zsh` sets it, so Playwright uses it) and the app refuses to start with it when `APP_SOCKET` is set. Startup refusals are thrown from `UseSignIn` (after the host is built), not from registration, because the EF tools build the host with no sign-in settings. `Referrer-Policy` is now `no-referrer`. Config: `APP_ENTRA_TENANT_ID`, `APP_ENTRA_CLIENT_ID`, `APP_ENTRA_OWNER_OBJECT_ID` (flat names) plus `APP_PUBLIC_URL`. Tests: `SignInTests` with `StubIdentityProvider` (all test hosts run with the dev switch on via a module initializer; sign-in tests turn it off). The CI `image` job writes invented sign-in settings (random UUIDs) to a temp env file for union's contract check, because the app fails closed without them. Never write GUID literals in tracked files: the data guard blocks them (only all-zero ids pass); compute test ids instead. UI: the service-worker denylist and the "Sign in again" link use `/signin`.
-- Still to do for PR 2: push and open the PR, then wait for CI on the head commit; a manual check of the installed iOS app at the new origin (union S8) belongs to cutover, not to this PR.
+- PR 2 merged as #54. The manual check of the installed iOS app at the new origin (union S8) belongs to cutover.
 
 ### PR 3: identity layer and deploy workflow
 
-- Terraform in `infra/identity/`, **added alongside** the old identities: deploy application and service principal with a federated credential for `environment:production` in the immutable subject form; the `deploy` app-role assignment; the image-writer role assignment on the images container with the path condition on the identity's own object id (`prevent_destroy`); the sign-in registration (public client, one https redirect, no secret, assignment required, owner assigned, fallback public client off). New variables only, never values; update `terraform.tfvars.example`. Needed from the owner (names only): the label and public host, union's API client id, identifier URI, service principal object id and `deploy` role id, the images container id, the image-writer role name, the tenant and owner object ids, the repo's immutable subject.
-- `deploy.yml`: keep `guard`, `checks` and the migration SQL summary; build the image and archive; run `contract`; one gated `deploy` job (`environment: production`, `id-token: write`) using union's `deploy` action with the env map from environment secrets. A second workflow, `workflow_dispatch`, runs `rollback` and `status`. Remove nothing Azure-specific yet.
+- Terraform in `infra/identity/` (`union.tf`), **added alongside** the old identities (separate resources, no state moves): deploy application and service principal with a federated credential for `environment:production` in the immutable subject form; the `deploy` app-role assignment; the image-writer role assignment on the images container with the path condition on the identity's own object id (`prevent_destroy`); the sign-in registration (public client, one https redirect, no secret, assignment required, owner assigned, fallback public client off). New variables only, never values; update `terraform.tfvars.example`. Needed from the owner (names only): the label and public host, union's API client id, identifier URI, service principal object id and `deploy` role id, the images container id, the image-writer role name, the tenant and owner object ids, the repo's immutable subject.
+- `deploy.yml`: keep `guard`, `checks` and the migration SQL summary; build the image and archive; run `contract`; one gated `deploy` job (`environment: production`, `id-token: write`) using union's `deploy` action with the env map from environment secrets. A second workflow, `workflow_dispatch`, runs `rollback` and `status`. The Azure jobs of `deploy.yml` are gone (see decision 11); the other Azure workflows, actions and Terraform stay until PR 4.
 - Acceptance: `terraform fmt -check` and `validate` pass; the owner applies; a manual `status` run succeeds; S11 is recorded.
+- PR 3 as built:
+  - **Terraform** (`infra/identity/union.tf`): `theseus-union-deploy` (application and service principal, both `prevent_destroy`), a federated credential for `environment:production` in the repository's immutable subject form (the existing `github_repo` variable), the `deploy` app-role assignment, the image-writer role assignment on the images container with the path condition on the identity's own object id, and the sign-in registration `theseus-tasks-signin` (public client, one `https://<host>/signin-oidc` redirect, `fallback_public_client_enabled = false`, no credential, assignment required, owner assigned). The union API's service principal and its `deploy` role id are **looked up** from its client id, so those two are not variables. New variables: `union_label`, `union_public_host`, `union_api_client_id`, `union_images_container_id`, `union_image_writer_role_name`. Outputs: `union_deploy_client_id`, `union_deploy_object_id` (the namespace), `union_signin_client_id`. The identifier URI is not needed by Terraform; it goes to a secret.
+  - **Workflows:** the `image` CI job uploads the archive it contract-checked as the `tasks-image` artifact (one day), and `deploy.yml` deploys that very archive. `deploy.yml` is now `guard`, `checks`, `changes` (release notes and the migration SQL for review, now Postgres) and one `deploy` job (`environment: production`, `id-token: write`) calling union's deploy action pinned to a commit, `show-log` left at `failure`. `union-ops.yml` (`workflow_dispatch`: `status` or `rollback`) runs in the same environment from `master` or a `v*` tag.
+  - **Environment secrets** of `production` (all masked; never variables): `UNION_TENANT_ID`, `UNION_DEPLOY_CLIENT_ID`, `UNION_API_AUDIENCE` (the identifier URI of union's API, passed as given: its exact token forms are S11), `UNION_DEPLOY_URL` (`https://union.<domain>`), `UNION_IMAGES_URL`, and `UNION_APP_ENV` (a JSON object of `APP_ENTRA_TENANT_ID`, `APP_ENTRA_CLIENT_ID` (the sign-in client id), `APP_ENTRA_OWNER_OBJECT_ID`).
+  - **Owner steps:** fill the new variables in `infra/identity/terraform.tfvars`, `terraform plan` and apply the identity layer, create the secrets, make sure the `production` environment has the owner as required reviewer and allows `v*` tags, add `image` to the required checks, then run `union-ops` with `status` (settles S11) and record the token forms in union's `APP-CONTRACT.md` through the union session.
+  - Not done here: the Azure identities (`plan`, `infra`, `deploy`, `migrate`), the app layer, `infra-plan.yml`, `verify-prod-db.yml` and the Azure actions stay until PR 4's checklist.
 
 ### PR 4: docs and decommission notes
 
@@ -100,16 +107,22 @@ Order matters. 1 and 2 are testable without the real tenant. 3 needs the owner t
 
 Rollback swaps the image and keeps the schema, so migrations stay additive (`docs/migrations.md`). The risk specific to tasks: `Meta.SchemaVersion` is seeded by migrations, and clients stop when their core is older than the server's. Write a test for old server code on a database whose `SchemaVersion` is newer, and document the rule before the first release that bumps it. A bad migration is undone by the owner from union's pre-migration dump, never over the internet.
 
-## 8. Seeding and backup (owner steps, later)
+## 8. Moving the data and backup (owner steps; Claude never runs them)
 
-1. Owner enables union's offsite backup and proves a restore. (Required by `CLAUDE.md` before the production import.)
-2. Owner uploads the converted seed (`scripts/convert-export.zsh` output) to the platform storage, runs the importer as the app's user on the host, then deletes the blob, its versions and the soft-deleted copies. Claude never runs this.
-3. A session may prepare the host-side script text with placeholders, never real paths or data.
+The data is the owner's real Tasks data: it never enters the repo, a commit, a PR or a log, and the scripts that handle it live outside the repo (`~/.local/share/tasks/import-scripts/`).
+
+1. **Backup first.** A dump of the Azure SQL tables (JSON, one file per table, taken with a small private .NET program) is kept outside the repo and proven loadable into a scratch local Postgres (counts, schema version, and a field-by-field comparison). Keep a second copy elsewhere before anything on Azure is destroyed. Enabling union's offsite backup and proving a restore is still required before relying on the new host.
+2. **Deploy once** so union creates the role and database and the `migrate` step creates the schema. The load refuses an empty-schema or non-empty target.
+3. **Convert and encrypt** (laptop): one SQL file that loads by column name in one transaction, refuses a non-empty target or a schema-version mismatch, checks row counts, and sets `Meta.Seq` and `Meta.ServerClock` so new writes order after the loaded rows. Encrypted with a passphrase.
+4. **Upload** the encrypted file to a one-time container created by hand in the portal; give the VM's identity Storage Blob Data Reader on that container only. No Terraform, nothing in union.
+5. **Load on the host** with Azure run-command (no SSH): the script gets a storage token from the instance metadata service, downloads and checks the sha256, decrypts, and runs `psql` as the app's unix user over the socket. It prints counts and truncated errors only.
+6. **Clean up.** Delete the container. The platform storage keeps versions and soft-deleted copies for 14 days, which is why the file is encrypted. Delete the local plaintext, the generated host script (it holds the passphrase) and the passphrase.
+7. **Refresh before cutover.** After the phone's last sync on the old site, dump again and load again into the still-empty database (or a fresh one), so the loaded data is current.
 
 ## 9. Cutover
 
 1. PRs 1 to 4 merged, identity layer applied, real token checked (S11), a first deploy to the label, `status` shows the built sha256.
-2. Installed phone app: finish a full sync on the old site, then reinstall at the new host (the PWA is bound to its origin; union R13). The production database is empty, so little is lost.
+2. Installed phone app: finish a full sync on the old site, then reinstall at the new host (the PWA is bound to its origin; union R13). Syncing first matters: the production database holds real data, and unsynced changes on the phone would be lost. Take the final dump after that sync (section 8, step 7).
 3. Hold the old App Service and database for a verification period, then the owner decommissions (section 6, PR 4).
 
 ## 10. Open or unproven
@@ -129,13 +142,15 @@ New gaps go to the union session as a list (what, severity, proposed fix, union 
 - Sign-in in the app, not at union: union decided it (D12) and a shared sign-in would be a new security-critical component on the shared host; revisit when a second tenant would duplicate the code.
 - Separate `Migrate` project: plain, testable code; an EF bundle needs extra design-time glue to read the injected environment.
 - Skip-auth flag over a test launcher: simpler, and fail-closed by two independent facts (section 5, item 5).
-- Manual seeding: a one-time step does not justify new infrastructure.
+- Manual data move: a one-time step does not justify new infrastructure or checked-in tooling.
 
 ## 13. Progress log
 
 | PR | Scope | State |
 |---|---|---|
 | 1 | Image and runtime | **merged (#53)**. The arm64 CI job `image` works; a `USER` line in the Containerfile broke the socket on the runner (older Podman), so there is none; keep-id picks the uid. The owner still has to add `image` to the required checks |
-| 2 | Sign-in | implemented and committed on branch `union-signin` (local, **not pushed**, no PR yet); see "PR 2 as built" |
-| 3 | Identity layer and deploy workflow | not started |
+| 2 | Sign-in | **merged (#54)**; see "PR 2 as built" |
+| 3 | Identity layer and deploy workflow | in review (branch `union-identity`); also corrects "production is empty" and records the data-move decisions (sections 1, 5, 8, 9); `terraform validate` passes, the owner applies |
 | 4 | Docs and decommission notes | not started |
+
+Data-move tooling (not in the repo, rehearsed locally on invented rows and on the owner's real dump, loaded into a scratch local database only): dump program, converter, host script and a verifier, under the owner's `~/.local/share/tasks/`. The host-side download and load are not yet proven on a real host.
