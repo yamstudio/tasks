@@ -78,10 +78,13 @@ Order matters. 1 and 2 are testable without the real tenant. 3 needs the owner t
 ### PR 2: sign-in
 
 - OIDC handler, cookie, fallback policy, 401 for `/api`, anonymous exceptions, owner/tenant/audience checks, sign-out, CSRF checks, `TASKS_DEV_NO_AUTH` and its startup refusal.
-- Config keys (injected as `APP_*`, bound with the `APP_` prefix): `APP_ENTRA__TENANT_ID`, `APP_ENTRA__CLIENT_ID`, `APP_ENTRA__OWNER_OBJECT_ID`. The public host comes from `APP_PUBLIC_URL`. Use `MapInboundClaims=false` and compare the `oid` and `tid` claims.
+- Config keys (flat names, injected as `APP_*`): `APP_ENTRA_TENANT_ID`, `APP_ENTRA_CLIENT_ID`, `APP_ENTRA_OWNER_OBJECT_ID`. The public host comes from `APP_PUBLIC_URL`. Use `MapInboundClaims=false` and compare the `oid` and `tid` claims.
 - Tests: integration tests against a stub identity provider (wrong tenant, wrong audience, wrong owner, expired, missing claim); an unauthenticated `/api` call is 401 not 302; the startup refusal; Playwright runs with the dev flag.
 - Acceptance: every request except the anonymous exceptions is refused without a valid owner session; the sync engine's existing `auth` path still works (it maps 401 to "sign in again" and keeps pending changes).
 - Manual, before cutover (union S8): sign in from the installed iOS app at the new origin with a throwaway label.
+
+- PR 2 as built: `src/WebApi/SignIn.cs` (OIDC code flow with PKCE, public client, no secret, `ResponseMode` query; cookie `__Host-tasks`, Lax, 8 h, no sliding; middleware gate for everything except `SignIn.AnonymousPaths`: `/health`, `/signin`, the icons and the manifest; 401 for `/api`; `tid` and `oid` checked at sign-in and on every request; `Sec-Fetch-Site` CSRF check on non-GET `/api`; `/signin` endpoint for the "Sign in again" link; `/signin-oidc` is the callback). Dev switch `TASKS_DEV_NO_AUTH=1` signs in a fixed fake owner (`scripts/dev-api.zsh` sets it, so Playwright uses it) and the app refuses to start with it when `APP_SOCKET` is set. Startup refusals are thrown from `UseSignIn` (after the host is built), not from registration, because the EF tools build the host with no sign-in settings. `Referrer-Policy` is now `no-referrer`. Config: `APP_ENTRA_TENANT_ID`, `APP_ENTRA_CLIENT_ID`, `APP_ENTRA_OWNER_OBJECT_ID` (flat names) plus `APP_PUBLIC_URL`. Tests: `SignInTests` with `StubIdentityProvider` (all test hosts run with the dev switch on via a module initializer; sign-in tests turn it off). The CI `image` job writes invented sign-in settings (random UUIDs) to a temp env file for union's contract check, because the app fails closed without them. Never write GUID literals in tracked files: the data guard blocks them (only all-zero ids pass); compute test ids instead. UI: the service-worker denylist and the "Sign in again" link use `/signin`.
+- Still to do for PR 2: push and open the PR, then wait for CI on the head commit; a manual check of the installed iOS app at the new origin (union S8) belongs to cutover, not to this PR.
 
 ### PR 3: identity layer and deploy workflow
 
@@ -132,7 +135,7 @@ New gaps go to the union session as a list (what, severity, proposed fix, union 
 
 | PR | Scope | State |
 |---|---|---|
-| 1 | Image and runtime | implemented on branch `union-image-runtime` (local, not pushed); contract check passes on an x64 build here; the arm64 CI job is unproven until it runs |
-| 2 | Sign-in | not started |
+| 1 | Image and runtime | **merged (#53)**. The arm64 CI job `image` works; a `USER` line in the Containerfile broke the socket on the runner (older Podman), so there is none; keep-id picks the uid. The owner still has to add `image` to the required checks |
+| 2 | Sign-in | implemented and committed on branch `union-signin` (local, **not pushed**, no PR yet); see "PR 2 as built" |
 | 3 | Identity layer and deploy workflow | not started |
 | 4 | Docs and decommission notes | not started |

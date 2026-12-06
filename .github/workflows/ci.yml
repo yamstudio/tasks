@@ -105,10 +105,20 @@ jobs:
         run: podman build --tag localhost/tasks:ci .
       - name: Archive it as a deployment does
         run: podman save --format docker-archive localhost/tasks:ci | gzip -n > "$RUNNER_TEMP/tasks.tar.gz"
+      # The app refuses to start without sign-in settings, so the check gets invented, well-formed ones (the real ones come from the
+      # deploy environment).
+      - name: Invented sign-in settings for the check
+        run: |
+          {
+            echo "APP_ENTRA_TENANT_ID=$(uuidgen)"
+            echo "APP_ENTRA_CLIENT_ID=$(uuidgen)"
+            echo "APP_ENTRA_OWNER_OBJECT_ID=$(uuidgen)"
+          } > "$RUNNER_TEMP/contract.env"
       - name: Check the platform contract
         uses: yamstudio/union/.github/actions/contract@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
         with:
           archive: ${{ runner.temp }}/tasks.tar.gz
+          env-file: ${{ runner.temp }}/contract.env
 
   ui:
     timeout-minutes: 20

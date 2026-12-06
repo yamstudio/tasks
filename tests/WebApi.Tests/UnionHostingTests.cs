@@ -27,6 +27,12 @@ public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<Tes
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("TASKS_DB_CONNECTION", database.ConnectionString);
+            // Behind the platform sign-in is real: the development switch is refused there (SignInTests covers it).
+            b.UseSetting(SignIn.DevFlagKey, "0");
+            b.UseSetting(SignIn.TenantKey, StubIdentityProvider.TenantId);
+            b.UseSetting(SignIn.ClientKey, StubIdentityProvider.ClientId);
+            b.UseSetting(SignIn.OwnerKey, StubIdentityProvider.OwnerObjectId);
+            b.UseSetting("APP_PUBLIC_URL", StubIdentityProvider.PublicUrl);
             foreach (var (key, value) in settings)
             {
                 b.UseSetting(key, value);
@@ -51,7 +57,7 @@ public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<Tes
         await using var factory = Factory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/health", Ct);
+        var response = await client.SendAsync(Get("/health", "app-a.example.com"), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -74,7 +80,7 @@ public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<Tes
     [Fact]
     public async Task The_app_answers_only_to_the_host_in_its_public_url()
     {
-        await using var factory = Factory(("APP_PUBLIC_URL", "https://app-a.example.com"));
+        await using var factory = Factory(("APP_PUBLIC_URL", StubIdentityProvider.PublicUrl));
         using var client = factory.CreateClient();
 
         var own = await client.SendAsync(Get("/health", "app-a.example.com"), Ct);
@@ -87,7 +93,7 @@ public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<Tes
     [Fact]
     public async Task Behind_union_the_edges_forwarded_proto_is_believed_and_nothing_else_is()
     {
-        await using var factory = Factory(("APP_SOCKET", Path.Combine(scratch, "app.sock")), ("APP_PUBLIC_URL", "https://app-a.example.com"));
+        await using var factory = Factory(("APP_SOCKET", Path.Combine(scratch, "app.sock")), ("APP_PUBLIC_URL", StubIdentityProvider.PublicUrl));
         using var client = factory.CreateClient();
 
         var secure = await client.SendAsync(Get("/health", "app-a.example.com", "https"), Ct);
@@ -101,7 +107,7 @@ public sealed class UnionHostingTests(TestDatabase database) : IClassFixture<Tes
     [Fact]
     public async Task Without_the_platform_socket_a_client_cannot_make_the_app_believe_it_was_https()
     {
-        await using var factory = Factory(("APP_PUBLIC_URL", "https://app-a.example.com"));
+        await using var factory = Factory(("APP_PUBLIC_URL", StubIdentityProvider.PublicUrl));
         using var client = factory.CreateClient();
 
         var response = await client.SendAsync(Get("/health", "app-a.example.com", "https"), Ct);

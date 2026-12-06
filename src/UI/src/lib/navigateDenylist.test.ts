@@ -4,10 +4,9 @@ import { navigateFallbackDenylist } from './navigateDenylist';
 const denied = (path: string) => navigateFallbackDenylist.some((re) => re.test(path));
 
 describe('navigateFallbackDenylist', () => {
-  it('leaves the host sign-in and sign-out to the network', () => {
-    expect(denied('/.auth/login/aad')).toBe(true);
-    expect(denied('/.auth/login/aad/callback')).toBe(true);
-    expect(denied('/.auth/logout')).toBe(true);
+  it('leaves the sign-in and the return from Entra to the network', () => {
+    expect(denied('/signin')).toBe(true);
+    expect(denied('/signin-oidc')).toBe(true);
   });
 
   it('leaves the API to the network', () => {
