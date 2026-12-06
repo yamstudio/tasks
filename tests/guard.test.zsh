@@ -96,8 +96,8 @@ fresh_repo; stage notes.md 'a plain id 11111111-2222-3333-4444-555555555555 with
 check pass "guid without a tenant/client/subscription keyword"
 fresh_repo; stage notes.md 'Server=x;Password=hunter2hunter2;'
 check fail "connection string password"
-fresh_repo; stage notes.md 'https://example.azurewebsites.net/'
-check fail "azure host name"
+fresh_repo; stage notes.md 'https://example.blob.core.windows.net/images'
+check fail "azure storage host name"
 
 fresh_repo; stage docs/x.json '{"@odata.nextLink": "x"}'
 check fail "raw graph json outside tests"

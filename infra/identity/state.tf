@@ -1,6 +1,6 @@
 # The resource group is created and permissioned by hand and is only read here.
-data "azurerm_resource_group" "web" {
-  name = var.web_resource_group
+data "azurerm_resource_group" "state" {
+  name = var.state_resource_group
 }
 
 # The Terraform state storage: a private, versioned, Entra-only account holding this layer's state.
@@ -9,8 +9,8 @@ data "azurerm_resource_group" "web" {
 # migrated (docs/identities.md, "From nothing"). Losing this account loses the state: nothing here may be destroyed.
 resource "azurerm_storage_account" "tfstate" {
   name                = var.tfstate_storage_account
-  resource_group_name = data.azurerm_resource_group.web.name
-  location            = data.azurerm_resource_group.web.location
+  resource_group_name = data.azurerm_resource_group.state.name
+  location            = data.azurerm_resource_group.state.location
 
   account_kind             = "StorageV2"
   account_tier             = "Standard"
