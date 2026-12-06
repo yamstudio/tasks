@@ -40,6 +40,15 @@ jobs:
             *) echo "Run this from master or a v* tag (got $GITHUB_REF)."; exit 1 ;;
           esac
 
+      # The identity's object id is the app's namespace and appears in the uploaded archive's name. This repository's logs are
+      # public, so it is masked before anything can print it; without the secret the job stops here.
+      - name: Mask the deploy identity's object id
+        env:
+          OBJECT_ID: ${{ secrets.UNION_DEPLOY_OBJECT_ID }}
+        run: |
+          if [[ -z "$OBJECT_ID" ]]; then echo "The production environment has no UNION_DEPLOY_OBJECT_ID secret."; exit 1; fi
+          echo "::add-mask::$OBJECT_ID"
+
       - name: Ask union
         uses: yamstudio/union/.github/actions/deploy@852494e9e999b98b42f9da9cfb5a0bd21c6fb09b
         with:
