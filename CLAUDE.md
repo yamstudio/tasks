@@ -13,8 +13,8 @@ Tasks: a personal to-do app for one user. Lists, tasks, due date, star, notes, s
 
 ## Status
 - Production runs on union (`docs/releasing.md`).
-- **The owner's data has not been loaded into production yet.** It is a one-time, owner-run step with tooling outside the repo; the load refuses a non-empty database, so nothing may write to production until it is done. Remove this item afterwards.
-- Open: union's offsite backup and a proven restore; the installed-app check on a phone (`docs/sync.md`); dropping the unused `ImportMap` table (only after the data load).
+- Production holds the owner's real data.
+- Open: union's offsite backup and a proven restore; the offline step of the iOS check (`docs/sync.md`); dropping the unused `ImportMap` table.
 - Cleanup backlog, in small themed PRs: accessibility; repo hygiene; a modern-C# pass (enums, options class, projections, `internal` types, central package versions); splitting `store.ts` and its tests. More in `docs/design.md` section 12.
 
 ## Decisions to keep
