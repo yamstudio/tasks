@@ -32,7 +32,7 @@ if (Uri.TryCreate(builder.Configuration["APP_PUBLIC_URL"], UriKind.Absolute, out
 // The sign-in cookie's keys (PR 2) must survive a restart, and the root filesystem is read-only: they live in the data directory.
 if (builder.Configuration["APP_DATA"] is { Length: > 0 } dataDirectory)
 {
-    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+    builder.Services.AddDataProtection().SetApplicationName("tasks").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
 }
 
 // The edge sends X-Forwarded-Proto: https and sets X-Real-IP itself; X-Forwarded-For is never read. A unix socket has no remote
@@ -56,6 +56,7 @@ DatabaseGuard.EnsureAllowed(connectionString, allowRemote: RemoteDatabase.IsAllo
 // Retry is kept: a retry re-runs a whole unit of work, and every write goes through TasksDbContext.InSerializedWriteAsync
 // (a manual transaction cannot be retried by itself), so the rule still holds. Npgsql retries its own transient errors.
 builder.Services.AddDbContext<TasksDbContext>(o => o.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
+builder.AddSignIn();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<EntityWriter>();
 builder.Services.AddProblemDetails();
@@ -82,6 +83,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHsts(); // not sent to localhost
 app.UseHardening();
+app.UseSignIn();
 
 // The built UI is published next to the app in a `static` folder (absent in development, where Vite serves it).
 var staticRoot = builder.Configuration["TASKS_UI_ROOT"] ?? Path.Combine(AppContext.BaseDirectory, "static");

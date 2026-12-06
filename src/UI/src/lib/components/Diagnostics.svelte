@@ -76,8 +76,8 @@
 
   <div class="actions">
     {#if sync?.problem?.kind === 'auth'}
-      <!-- A full page load, so the host's sign-in can take over; pending changes are kept on this device. -->
-      <a class="signin" href="/.auth/login/aad?post_login_redirect_uri=/">Sign in again</a>
+      <!-- A full page load, so the app's sign-in can take over; pending changes are kept on this device. -->
+      <a class="signin" href="/signin">Sign in again</a>
     {/if}
     {#if engine}
       <button type="button" onclick={() => void engine.syncNow()}>Sync now</button>
