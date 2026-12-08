@@ -50,6 +50,7 @@ jobs:
       - name: Ask union
         uses: yamstudio/union/.github/actions/deploy@f88928c3458427ebb863239dd2576e86eb90aed3
         with:
+          show-log: never  # public logs: the app and migration output is not copied here
           command: ${{ inputs.command }}
           tenant-id: ${{ secrets.UNION_TENANT_ID }}
           client-id: ${{ secrets.UNION_DEPLOY_CLIENT_ID }}

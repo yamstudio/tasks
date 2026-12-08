@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -15,7 +16,7 @@ namespace YamStudio.Theseus.WebApi;
 /// as a public client (no secret exists), for one tenant and one owner. Everything except <see cref="AnonymousPaths"/> needs a session
 /// whose tenant and object id are the configured ones; an API call without one is a 401, never a redirect.
 /// </summary>
-public static class SignIn
+public static partial class SignIn
 {
     /// <summary>Set to <c>1</c> to skip Entra for local development and tests. Refused when the platform's socket is present.</summary>
     public const string DevFlagKey = "TASKS_DEV_NO_AUTH";
@@ -171,8 +172,8 @@ public static class SignIn
             };
             o.Events.OnRemoteFailure = c =>
             {
-                // The reason goes to the log (union shows it to the deploy job); the browser gets a bare 403.
-                SignInLog.Refused(c.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SignIn"), c.Failure?.GetType().Name ?? "none", c.Failure?.Message ?? "");
+                // Only the type and the error codes go to the log; the browser gets a bare 403.
+                SignInLog.Refused(c.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SignIn"), c.Failure?.GetType().Name ?? "none", ErrorCodes(c.Failure?.Message));
                 c.HandleResponse();
                 return Refuse(c.Response, StatusCodes.Status403Forbidden);
             };
@@ -235,6 +236,16 @@ public static class SignIn
         app.MapGet(SigninPath, () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" })).ExcludeFromDescription();
     }
 
+    /// <summary>
+    /// The error codes in a sign-in failure. The full message can name the tenant or a claim value, or repeat text from the
+    /// request, so none of it is logged.
+    /// </summary>
+    public static string ErrorCodes(string? message) =>
+        string.Join(' ', ErrorCode().Matches(message ?? "").Select(m => m.Value).Distinct());
+
+    [GeneratedRegex(@"\b(AADSTS|IDX)\d+")]
+    private static partial Regex ErrorCode();
+
     private static bool IsOwner(ClaimsPrincipal principal, Expected expected) =>
         string.Equals(principal.FindFirstValue("tid"), expected.TenantId, StringComparison.OrdinalIgnoreCase)
         && string.Equals(principal.FindFirstValue("oid"), expected.OwnerObjectId, StringComparison.OrdinalIgnoreCase);
@@ -268,6 +279,6 @@ public static class SignIn
 
 internal static partial class SignInLog
 {
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in refused: {Type}: {Reason}")]
-    public static partial void Refused(ILogger logger, string type, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in refused: {Type} {Codes}")]
+    public static partial void Refused(ILogger logger, string type, string codes);
 }
