@@ -14,7 +14,7 @@ Merging to `master` does **not** deploy. Production changes when the owner publi
 - Only a `v*` tag on `master`'s history can deploy.
 - The `image` CI job builds the archive and checks it against union's app contract; the deploy ships that very archive (kept one day).
 - Union dumps the database, runs the migration, restarts the app and probes it. If the new version is not healthy, the previous one is restored. A deploy is a short outage.
-- Union's actions are pinned by commit sha. The job log of a failed deploy shows what the migration and the app printed, and **this repository's logs are public**: the app must never print task content or secrets.
+- Every action is pinned by commit sha. **This repository's logs are public**, so the deploy action's `show-log` is `never`: a failed deploy reports only its state and reason, and the app's output is in the journal on the host. The app must still never print task content or secrets.
 
 ## Status and rollback
 Actions, "Tasks on union - status and rollback", from `master` or a `v*` tag. `status` shows the current and previous archive. `rollback` swaps them; running it again swaps back. A rollback never changes the schema.

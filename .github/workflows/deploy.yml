@@ -24,7 +24,7 @@ jobs:
   guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -51,7 +51,7 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -77,7 +77,7 @@ jobs:
             echo "has_migrations=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6
         if: steps.diff.outputs.has_migrations == 'true'
         with:
           global-json-file: global.json
@@ -101,8 +101,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Uploads the archive and deploys it as theseus-union-deploy via GitHub OIDC (no secret). Every value below is an environment
-  # secret, so the tenant, host and ids stay masked in this public repository's logs. The action's `show-log` stays at its default,
-  # `failure`: what the migration and the app printed is shown only when a deploy fails.
+  # secret, so the tenant, host and ids stay masked in this public repository's logs. The action's `show-log` is `never`.
   deploy:
     needs: [checks, changes]
     runs-on: ubuntu-latest
@@ -121,7 +120,7 @@ jobs:
           echo "::add-mask::$OBJECT_ID"
 
       - name: Download the archive CI checked
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with:
           name: tasks-image
           path: ${{ runner.temp }}/image
@@ -130,6 +129,7 @@ jobs:
         id: union
         uses: yamstudio/union/.github/actions/deploy@f88928c3458427ebb863239dd2576e86eb90aed3
         with:
+          show-log: never  # public logs: the app and migration output is not copied here
           archive: ${{ runner.temp }}/image/tasks.tar.gz
           tenant-id: ${{ secrets.UNION_TENANT_ID }}
           client-id: ${{ secrets.UNION_DEPLOY_CLIENT_ID }}

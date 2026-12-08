@@ -248,6 +248,15 @@ public sealed class SignInTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    public void A_sign_in_failure_is_logged_by_its_error_codes_only()
+    {
+        var message = "IDX10205: Issuer validation failed. Issuer: 'https://login.example.test/some-tenant'. AADSTS50020: no such user";
+
+        Assert.Equal("IDX10205 AADSTS50020", SignIn.ErrorCodes(message));
+        Assert.Equal("", SignIn.ErrorCodes(null));
+    }
+
+    [Fact]
     public void The_image_label_lists_exactly_the_icons_and_the_manifest_the_app_serves_without_a_session()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
