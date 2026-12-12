@@ -19,21 +19,25 @@
 <style>
   .banner {
     position: fixed;
-    left: 50%;
+    /* Centred by margins: with `left: 50%` only half the screen would be there to lay the text out in. */
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: fit-content;
     top: calc(0.75rem + env(safe-area-inset-top));
-    transform: translateX(-50%);
     z-index: 60;
     display: flex;
     align-items: center;
     gap: 0.75rem;
     max-width: min(92vw, 32rem);
     padding: 0.5rem 0.6rem 0.5rem 1rem;
-    border-radius: 999px;
+    border-radius: 1.5rem; /* still a pill on one line, and holds the text if it wraps */
     background: var(--text);
     color: var(--bg);
     box-shadow: var(--shadow);
   }
   button {
+    flex: none;
     padding: 0.35rem 0.9rem;
     border-radius: 999px;
     background: var(--accent-text);
