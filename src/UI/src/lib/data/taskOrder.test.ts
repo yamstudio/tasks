@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareTasks, upsertSorted } from './taskOrder';
+import { compareInList, compareTasks, upsertSorted } from './taskOrder';
 import type { TaskDto } from './types';
 
 const task = (id: string, extra: Partial<TaskDto> = {}): TaskDto => ({
@@ -11,6 +11,7 @@ const task = (id: string, extra: Partial<TaskDto> = {}): TaskDto => ({
   dueDate: null,
   starred: false,
   completedAt: null,
+  rank: null,
   createdAt: '2027-01-01T00:00:00Z',
   updatedAt: '2027-01-01T00:00:00Z',
   ...extra,
@@ -32,6 +33,25 @@ describe('compareTasks', () => {
     const fresh = task('b', { createdAt: '2027-01-02T00:00:00Z' });
     expect(compareTasks(fresh, old)).toBeLessThan(0);
     expect(compareTasks(task('a'), task('b'))).toBeLessThan(0);
+  });
+});
+
+describe('compareInList', () => {
+  it('puts open tasks never placed by hand first, then the rest by key, compared by code point', () => {
+    const items = [
+      task('a', { rank: 'a' }),
+      task('b', { rank: 'V' }),
+      task('c', { createdAt: '2027-01-01T00:00:00Z' }),
+      task('d', { createdAt: '2027-01-02T00:00:00Z' }),
+    ];
+
+    expect([...items].sort(compareInList).map((t) => t.id)).toEqual(['d', 'c', 'b', 'a']);
+  });
+
+  it('ignores the key of completed tasks', () => {
+    const earlier = task('a', { rank: 'A', completedAt: '2027-02-01T00:00:00Z' });
+    const later = task('b', { rank: 'z', completedAt: '2027-02-02T00:00:00Z' });
+    expect(compareInList(later, earlier)).toBeLessThan(0);
   });
 });
 

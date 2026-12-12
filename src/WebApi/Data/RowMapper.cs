@@ -36,6 +36,7 @@ public static class RowMapper
                 [Field.DueDate] = t.DueDate is { } due ? FieldValue.Of(due) : FieldValue.Null,
                 [Field.Starred] = FieldValue.Of(t.Starred),
                 [Field.CompletedAt] = Instant(t.CompletedAt),
+                [Field.Rank] = t.Rank is null ? FieldValue.Null : FieldValue.Of(t.Rank),
             }),
             TaskStep s => (EntityKind.Step, new Dictionary<Field, FieldValue>
             {
@@ -72,6 +73,7 @@ public static class RowMapper
                 t.DueDate = state.Get(Field.DueDate) is DateValue due ? due.Value : null;
                 t.Starred = ((FlagValue)state.Get(Field.Starred)).Value;
                 t.CompletedAt = CompletedAt(state);
+                t.Rank = Text(state, Field.Rank);
                 break;
             case TaskStep s:
                 s.TaskId = ((IdValue)state.Get(Field.TaskId)).Value;

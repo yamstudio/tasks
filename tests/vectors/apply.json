@@ -56,6 +56,9 @@
             },
             "CompletedAt": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -150,6 +153,9 @@
               "v": false
             },
             "CompletedAt": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -246,6 +252,9 @@
             },
             "CompletedAt": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -331,6 +340,9 @@
               "v": false
             },
             "CompletedAt": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -422,6 +434,9 @@
             },
             "CompletedAt": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -511,6 +526,9 @@
               "v": false
             },
             "CompletedAt": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -605,6 +623,9 @@
               "v": false
             },
             "CompletedAt": {
+              "t": "null"
+            },
+            "Rank": {
               "t": "null"
             }
           },
@@ -1191,6 +1212,9 @@
             },
             "CompletedAt": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "null"
             }
           },
           "clocks": {
@@ -1523,7 +1547,7 @@
       }
     },
     {
-      "name": "a task has no rank field",
+      "name": "a task can be ranked",
       "now": 10000,
       "ops": [
         {
@@ -1563,14 +1587,14 @@
       "expect": {
         "results": [
           "Applied/None",
-          "Rejected/InvalidField"
+          "Applied/None"
         ],
         "state": {
           "kind": "Task",
           "id": "11111111-0000-0000-0000-0000000000d3",
           "deleted": false,
           "createdAt": "1970-01-01T00:00:01.0000000Z",
-          "updatedAt": "1970-01-01T00:00:01.0000000Z",
+          "updatedAt": "1970-01-01T00:00:02.0000000Z",
           "fields": {
             "ListId": {
               "t": "id",
@@ -1592,12 +1616,17 @@
             },
             "CompletedAt": {
               "t": "null"
+            },
+            "Rank": {
+              "t": "text",
+              "v": "V"
             }
           },
           "clocks": {
             "ListId": "0000000001000:000000:aaaaaaaa000000000000000000000001",
             "Title": "0000000001000:000000:aaaaaaaa000000000000000000000001",
-            "_life": "0000000001000:000000:aaaaaaaa000000000000000000000001"
+            "Rank": "0000000002000:000000:aaaaaaaa000000000000000000000001",
+            "_life": "0000000002000:000000:aaaaaaaa000000000000000000000001"
           }
         }
       }

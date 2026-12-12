@@ -126,11 +126,11 @@ public sealed class SyncTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_server_reports_the_schema_that_has_ranks()
+    public async Task The_server_reports_the_schema_that_has_task_ranks()
     {
         var response = await SyncAsync(Phone);
 
-        Assert.Equal(3, response.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(4, response.GetProperty("schemaVersion").GetInt32());
     }
 
     [Fact]

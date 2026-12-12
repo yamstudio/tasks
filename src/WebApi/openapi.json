@@ -928,6 +928,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "rank": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1091,6 +1097,7 @@
           "dueDate",
           "starred",
           "completedAt",
+          "rank",
           "createdAt",
           "updatedAt"
         ],
@@ -1129,6 +1136,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "rank": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "createdAt": {
             "type": "string",

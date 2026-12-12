@@ -45,7 +45,7 @@ A clock value is `(wallMillis, counter, deviceId)`, compared in that order. A de
 | A child (step, task) whose parent is deleted | Nothing revives the parent implicitly. The child is hidden with it; only an operation on the parent itself revives it. |
 | `delete` of something already deleted | No-op. |
 | Operation for an unknown entity (non-`create`) | Rejected with a clear error; the client reports it in a "sync issues" list and keeps the operation for inspection, not silently dropped. |
-| Manual order | Lists and folders only: an optional `Rank` text field (`docs/design.md` section 5), merged last-writer-wins like any other field; a move rewrites one item, so concurrent moves of different items never conflict. Tasks have no manual order. |
+| Manual order | Folders, lists and tasks: an optional `Rank` text field (`docs/design.md` section 5), merged last-writer-wins like any other field; a move rewrites one item, so concurrent moves of different items never conflict. |
 
 No rule needs user interaction. Anything the rules reject appears in a visible sync-issues list rather than being discarded.
 

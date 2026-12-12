@@ -56,6 +56,9 @@ public sealed class TaskItem : SyncEntity
 
     public bool Starred { get; set; }
 
+    /// <summary>Sort key among the open tasks of a list (plain text order); null means never placed by hand (shown first, newest first).</summary>
+    public string? Rank { get; set; }
+
     /// <summary>Null means open.</summary>
     public DateTime? CompletedAt { get; set; }
 }
@@ -81,7 +84,7 @@ public sealed class Meta
     public long Seq { get; set; }
 
     /// <summary>The version a new database starts at. Keep equal to <c>SCHEMA_VERSION</c> in <c>src/UI/src/lib/sync/wire.ts</c> (a test checks).</summary>
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 

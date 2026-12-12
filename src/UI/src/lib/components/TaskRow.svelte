@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
+
   import { dueLabel } from '../data/dates';
   import type { TaskDto } from '../data/types';
+  import { rowSwipe } from '../rowSwipe';
   import Icon from './Icon.svelte';
 
   interface Props {
@@ -9,53 +12,93 @@
     selected?: boolean;
     /** Shown in search results, where tasks from every list are mixed. */
     listName?: string;
+    /** Shows the grip that drags the row to another place (the list around it handles the drag). */
+    draggable?: boolean;
     ontoggle: () => void;
     onstar: () => void;
     onopen: () => void;
+    ondelete: () => void;
   }
-  let { task, today, selected = false, listName, ontoggle, onstar, onopen }: Props = $props();
+  let {
+    task,
+    today,
+    selected = false,
+    listName,
+    draggable = false,
+    ontoggle,
+    onstar,
+    onopen,
+    ondelete,
+  }: Props = $props();
 
   const done = $derived(task.completedAt !== null);
   const due = $derived(task.dueDate ? dueLabel(task.dueDate, today) : null);
+  // The delete button exists only while the row is swiped: long lists do not carry one per row.
+  let revealed = $state(false);
 </script>
 
-<li class="row" class:selected class:done>
-  <input
-    class="check"
-    type="checkbox"
-    checked={done}
-    aria-label={done ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
-    onchange={ontoggle}
-  />
-  <button type="button" class="body" aria-current={selected ? 'true' : undefined} onclick={onopen}>
-    <span class="title">{task.title}</span>
-    {#if listName || due || task.notes}
-      <span class="meta">
-        {#if listName}<span>{listName}</span>{/if}
-        {#if due}<span class="due {due.tone}">{due.text}</span>{/if}
-        {#if task.notes}<span>Notes</span>{/if}
-      </span>
+<li
+  class="row"
+  class:selected
+  class:done
+  data-sort-id={task.id}
+  {@attach rowSwipe({
+    content: '.content',
+    onreveal: (next) => {
+      revealed = next;
+      flushSync();
+    },
+  })}
+>
+  <div class="content">
+    <input
+      class="check"
+      type="checkbox"
+      checked={done}
+      aria-label={done ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
+      onchange={ontoggle}
+    />
+    <button type="button" class="body" aria-current={selected ? 'true' : undefined} onclick={onopen}>
+      <span class="title">{task.title}</span>
+      {#if listName || due || task.notes}
+        <span class="meta">
+          {#if listName}<span>{listName}</span>{/if}
+          {#if due}<span class="due {due.tone}">{due.text}</span>{/if}
+          {#if task.notes}<span>Notes</span>{/if}
+        </span>
+      {/if}
+    </button>
+    <button
+      type="button"
+      class="star icon"
+      class:on={task.starred}
+      aria-pressed={task.starred}
+      aria-label={task.starred ? `Remove star from “${task.title}”` : `Star “${task.title}”`}
+      onclick={onstar}
+    >
+      <Icon name={task.starred ? 'star-fill' : 'star'} />
+    </button>
+    {#if draggable}
+      <span class="grip" data-task-grip aria-hidden="true"><Icon name="grip" size={18} /></span>
     {/if}
-  </button>
-  <button
-    type="button"
-    class="star icon"
-    class:on={task.starred}
-    aria-pressed={task.starred}
-    aria-label={task.starred ? `Remove star from “${task.title}”` : `Star “${task.title}”`}
-    onclick={onstar}
-  >
-    <Icon name={task.starred ? 'star-fill' : 'star'} />
-  </button>
+  </div>
+  {#if revealed}
+    <button
+      type="button"
+      class="delete"
+      data-swipe-action
+      aria-label={`Delete “${task.title}”`}
+      onclick={ondelete}
+    >
+      <Icon name="trash" />
+    </button>
+  {/if}
 </li>
 
 <style>
   .row {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0 0.25rem 0 0.9rem;
-    min-height: 3.25rem;
+    position: relative;
+    touch-action: pan-y pinch-zoom; /* sideways movement is the swipe's */
     border-bottom: 1px solid var(--separator);
     /* Off-screen rows are not laid out or painted: long lists stay instant without a virtual list. */
     content-visibility: auto;
@@ -64,8 +107,40 @@
   .row:last-child {
     border-bottom: 0;
   }
-  .row.selected {
-    background: var(--accent-soft);
+  /* Opaque, so that the delete button behind shows only where the content has slid away from it. */
+  .content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.25rem 0 0.9rem;
+    min-height: 3.25rem;
+    background: var(--surface);
+    transition: transform 0.15s ease-out;
+  }
+  .row.selected .content {
+    background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
+  }
+  .delete {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 4.5rem; /* ACTION_WIDTH */
+    display: grid;
+    place-content: center;
+    background: var(--danger);
+    color: var(--surface);
+  }
+  .grip {
+    align-self: stretch;
+    width: 2rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .content {
+      transition: none;
+    }
   }
   .check {
     appearance: none;

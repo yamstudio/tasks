@@ -28,6 +28,7 @@ const task: TaskDto = {
   dueDate: null,
   starred: false,
   completedAt: null,
+  rank: null,
   createdAt: '2027-01-01T00:00:00Z',
   updatedAt: '2027-01-01T00:00:00Z',
 };

@@ -528,3 +528,65 @@ test('a search says how many tasks it found to screen readers', async ({ page })
 
   await expect(page.getByRole('status').filter({ hasText: 'found' })).toHaveText('2 tasks found.');
 });
+
+/** The titles of the open tasks, top to bottom. */
+const openTitles = async (page: Page) =>
+  (await page.getByRole('region', { name: 'Open tasks' }).locator('.title').allInnerTexts()).map((t) =>
+    t.trim(),
+  );
+
+const openRow = (page: Page, title: string) =>
+  page.getByRole('region', { name: 'Open tasks' }).locator('li', { has: taskButton(page, title) });
+
+/** One real finger from the middle of `target`, moving by (dx, dy). */
+async function touchDrag(page: Page, target: Locator, dx: number, dy: number) {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 8; i++)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
+    });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('@phone an open task can be dragged to another place by touch, and stays there', async ({ page }) => {
+  await createList(page, unique('Sorting'));
+  for (const title of ['Third', 'Second', 'First']) await addTask(page, title);
+  await expect.poll(() => openTitles(page)).toEqual(['First', 'Second', 'Third']);
+
+  const from = (await openRow(page, 'Third').boundingBox())!;
+  const to = (await openRow(page, 'First').boundingBox())!;
+  await touchDrag(page, openRow(page, 'Third').locator('[data-task-grip]'), 0, to.y - from.y - 4);
+
+  await expect.poll(() => openTitles(page)).toEqual(['Third', 'First', 'Second']);
+  await page.reload();
+  await expect.poll(() => openTitles(page)).toEqual(['Third', 'First', 'Second']);
+});
+
+test('@phone swiping a task left uncovers a delete button; a tap elsewhere puts it away', async ({
+  page,
+}) => {
+  await createList(page, unique('Swiping'));
+  for (const title of ['Keep me', 'Toss me']) await addTask(page, title);
+  const trash = page.getByRole('button', { name: 'Delete “Toss me”' });
+
+  await touchDrag(page, taskButton(page, 'Toss me'), -120, 0);
+  await expect(trash).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Task details' })).toHaveCount(0); // a swipe is not a tap
+
+  await taskButton(page, 'Toss me').click(); // closes the row, nothing else
+  await expect(trash).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Task details' })).toHaveCount(0);
+
+  await touchDrag(page, taskButton(page, 'Toss me'), -120, 0);
+  await trash.click();
+  await expect(taskButton(page, 'Toss me')).toHaveCount(0);
+  await expect(taskButton(page, 'Keep me')).toBeVisible();
+  await page.reload();
+  await expect(taskButton(page, 'Keep me')).toBeVisible();
+  await expect(taskButton(page, 'Toss me')).toHaveCount(0);
+});

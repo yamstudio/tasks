@@ -134,9 +134,19 @@ public static class ApiEndpoints
                     || (t.Notes != null && EF.Functions.ILike(t.Notes, pattern, "\\")));
             }
 
-            var rows = await query
+            var ordered = query
                 .OrderBy(t => t.CompletedAt != null)
-                .ThenByDescending(t => t.CompletedAt)
+                .ThenByDescending(t => t.CompletedAt);
+
+            // The manual order means something only within one list: open tasks never placed by hand first, then by key.
+            if (listId is not null && string.IsNullOrWhiteSpace(q))
+            {
+                ordered = ordered
+                    .ThenBy(t => t.CompletedAt == null && t.Rank != null)
+                    .ThenBy(t => t.CompletedAt == null ? t.Rank : null);
+            }
+
+            var rows = await ordered
                 .ThenByDescending(t => t.CreatedAt)
                 .ThenBy(t => t.Id)
                 .Skip(Math.Max(offset ?? 0, 0))
