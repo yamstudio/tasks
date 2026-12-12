@@ -15,7 +15,7 @@ COPY scripts/publish-wasm.zsh scripts/
 RUN zsh scripts/publish-wasm.zsh
 
 # --- UI: the Svelte app, with the core copied in (the service worker precaches it) ---
-FROM --platform=$BUILDPLATFORM docker.io/library/node:24-slim AS ui
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26-slim AS ui
 WORKDIR /src/src/UI
 COPY src/UI/package.json src/UI/package-lock.json ./
 RUN npm ci
