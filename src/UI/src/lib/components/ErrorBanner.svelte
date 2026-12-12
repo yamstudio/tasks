@@ -16,9 +16,12 @@
 <style>
   .banner {
     position: fixed;
-    left: 50%;
+    /* Centred by margins: with `left: 50%` only half the screen would be there to lay the text out in. */
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: fit-content;
     bottom: calc(1rem + env(safe-area-inset-bottom));
-    transform: translateX(-50%);
     z-index: 50;
     display: flex;
     align-items: center;
@@ -31,6 +34,7 @@
     box-shadow: var(--shadow);
   }
   button {
+    flex: none;
     color: inherit;
   }
 </style>
