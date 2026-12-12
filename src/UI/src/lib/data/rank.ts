@@ -1,8 +1,9 @@
 /**
- * Manual order for folders and lists (docs/design.md section 5): every folder and every list carries an optional sort
+ * Manual order for folders, lists and open tasks (docs/design.md section 5): each carries an optional sort
  * key, plain ASCII compared as text. A key is a base-62 fraction (digits after the point), so there is always a key
  * between two others and moving one item changes only that item, which is what makes order sync like any other field.
- * Items never placed by hand have no key and sort after the ones that have, by name.
+ * A folder or list never placed by hand has no key and sorts after the ones that have, by name; a task without one
+ * sorts before them, newest first, so that a new task shows up at the top (`taskOrder.ts`).
  */
 
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -120,4 +121,33 @@ export function planMove(group: Ranked[], id: string, move: Move): RankChange[] 
         group.find((x) => x.id === id)!,
         to,
       );
+}
+
+/**
+ * `planPlace` for the open tasks of a list, where the ones without a key come first (`taskOrder.ts`). Dropping an item
+ * above one without a key needs keys from there down, never above: the tasks over it stay where they are.
+ */
+export function planPlaceTask(group: Ranked[], id: string, index: number): RankChange[] {
+  const from = group.findIndex((x) => x.id === id);
+  if (from < 0) return [];
+  const moving = group[from]!;
+  const rest = group.filter((x) => x.id !== id);
+  const to = Math.min(Math.max(index, 0), rest.length);
+  if (to === from) return [];
+  const order = [...rest.slice(0, to), moving, ...rest.slice(to)];
+
+  const after = order[to + 1];
+  if (after === undefined || after.rank !== null) {
+    try {
+      const rank = rankBetween(order[to - 1]?.rank ?? null, after?.rank ?? null);
+      if (rank.length <= MAX_KEY) return [{ id, rank }];
+    } catch {
+      // Two neighbours with the same key, or no room between them: re-key below.
+    }
+  }
+  const firstKeyed = order.findIndex((x, i) => i !== to && x.rank !== null);
+  const start = firstKeyed < 0 ? to : Math.min(to, firstKeyed);
+  const tail = order.slice(start);
+  const fresh = spreadRanks(tail.length);
+  return tail.map((x, i) => ({ id: x.id, rank: fresh[i]! })).filter((c, i) => tail[i]!.rank !== c.rank);
 }

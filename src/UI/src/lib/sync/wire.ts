@@ -89,4 +89,4 @@ export interface SyncResponse {
 }
 
 /** The newest schema this build of the app understands; a server reporting a higher one means "update the app". */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;

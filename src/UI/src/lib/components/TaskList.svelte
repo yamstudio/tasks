@@ -3,6 +3,7 @@
   import { localIsoDate } from '../data/dates';
   import { watchToday } from '../dayClock';
   import type { TaskDto } from '../data/types';
+  import { sortable } from '../sortable';
   import AddTask from './AddTask.svelte';
   import Icon from './Icon.svelte';
   import TaskRow from './TaskRow.svelte';
@@ -24,15 +25,17 @@
   );
 </script>
 
-{#snippet row(task: TaskDto, showList: boolean)}
+{#snippet row(task: TaskDto, showList: boolean, draggable = false)}
   <TaskRow
     {task}
     {today}
     selected={task.id === selectedId}
     listName={showList ? listNames.get(task.listId) : undefined}
+    {draggable}
     ontoggle={() => store.toggleDone(task.id)}
     onstar={() => store.toggleStar(task.id)}
     onopen={() => store.selectTask(task.id)}
+    ondelete={() => store.deleteTask(task.id)}
   />
 {/snippet}
 
@@ -61,9 +64,16 @@
     {:else if ui.open.length === 0}
       <p class="empty">Nothing to do here.</p>
     {:else}
-      <ul class="card">
+      <ul
+        class="card"
+        {@attach sortable({
+          item: '[data-sort-id]',
+          handle: '[data-task-grip]',
+          onplace: (id, index) => void store.placeTask(id, index),
+        })}
+      >
         {#each ui.open as task (task.id)}
-          {@render row(task, false)}
+          {@render row(task, false, ui.open.length > 1)}
         {/each}
       </ul>
     {/if}

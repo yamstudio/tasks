@@ -18,7 +18,7 @@ public static class FieldRules
         new Dictionary<EntityKind, ImmutableArray<Field>>
         {
             [EntityKind.List] = [Field.Name, Field.FolderId, Field.Rank],
-            [EntityKind.Task] = [Field.ListId, Field.Title, Field.Notes, Field.DueDate, Field.Starred, Field.CompletedAt],
+            [EntityKind.Task] = [Field.ListId, Field.Title, Field.Notes, Field.DueDate, Field.Starred, Field.CompletedAt, Field.Rank],
             [EntityKind.Step] = [Field.TaskId, Field.Title, Field.CompletedAt],
             [EntityKind.Folder] = [Field.Name, Field.Rank],
         }.ToImmutableDictionary();

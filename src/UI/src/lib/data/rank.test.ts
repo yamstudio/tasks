@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { canMove, compareRanked, planMove, planPlace, rankBetween, spreadRanks, type Ranked } from './rank';
+import {
+  canMove,
+  compareRanked,
+  planMove,
+  planPlace,
+  rankBetween,
+  spreadRanks,
+  type Ranked,
+  planPlaceTask,
+} from './rank';
 
 const DIGITS = /^[0-9A-Za-z]+$/;
 
@@ -265,5 +274,46 @@ describe('planPlace when the neighbours cannot take a key between them', () => {
   it('re-keys the group when nothing can sort below the next key (only zeros)', () => {
     const changes = planPlace([item('b', '0'), item('c', '5')], item('a', null), 0);
     expect(changes.map((c) => c.id).sort()).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('planPlaceTask', () => {
+  const group = (...ranks: (string | null)[]): Ranked[] => ranks.map((rank, i) => ({ id: `t${i}`, rank }));
+
+  /** The ids in the order the list then shows: without a key first (as they were), then by key. */
+  function after(items: Ranked[], id: string, index: number) {
+    const ranks = new Map(planPlaceTask(items, id, index).map((c) => [c.id, c.rank]));
+    const next = items.map((x) => ({ ...x, rank: ranks.get(x.id) ?? x.rank }));
+    next.sort((a, b) => ((a.rank ?? '') < (b.rank ?? '') ? -1 : (a.rank ?? '') > (b.rank ?? '') ? 1 : 0));
+    return { order: next.map((x) => x.id), written: ranks.size };
+  }
+
+  it('writes only the moved task when it goes to the bottom of a list nobody has ordered', () => {
+    expect(after(group(null, null, null), 't0', 2)).toEqual({ order: ['t1', 't2', 't0'], written: 1 });
+  });
+
+  it('gives keys from the drop point down, never above it', () => {
+    expect(after(group(null, null, null, null), 't3', 2)).toEqual({
+      order: ['t0', 't1', 't3', 't2'],
+      written: 2,
+    });
+  });
+
+  it('writes only the moved task between keyed ones, or just above the first of them', () => {
+    expect(after(group(null, 'F', 'V', 'k'), 't3', 2)).toEqual({
+      order: ['t0', 't1', 't3', 't2'],
+      written: 1,
+    });
+    expect(after(group(null, null, 'V'), 't2', 0).order).toEqual(['t2', 't0', 't1']);
+    expect(after(group(null, 'V', 'k'), 't2', 1)).toEqual({ order: ['t0', 't2', 't1'], written: 1 });
+  });
+
+  it('re-keys when two keys are equal', () => {
+    expect(after(group('V', 'V', 'k'), 't2', 1).order).toEqual(['t0', 't2', 't1']);
+  });
+
+  it('does nothing for a task already there or not in the list', () => {
+    expect(planPlaceTask(group(null, null), 't1', 1)).toEqual([]);
+    expect(planPlaceTask(group(null, null), 'elsewhere', 0)).toEqual([]);
   });
 });

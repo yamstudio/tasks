@@ -140,6 +140,8 @@ public sealed class TasksDbContext(DbContextOptions<TasksDbContext> options) : D
             e.Property(x => x.Title).HasMaxLength(500);
             e.Property(x => x.Notes); // text
             e.Property(x => x.DueDate).HasColumnType("date");
+            // "C": keys compare by code point, as the clients compare them.
+            e.Property(x => x.Rank).HasMaxLength(Core.Sync.FieldRules.MaxRank).UseCollation("C");
             e.HasOne(x => x.List).WithMany().HasForeignKey(x => x.ListId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.ListId, x.CompletedAt });
         });

@@ -18,7 +18,7 @@ Tasks: a personal to-do app for one user. Lists, tasks, due date, star, notes, s
 - Cleanup backlog, in small themed PRs: accessibility; repo hygiene; a modern-C# pass (enums, options class, projections, `internal` types, central package versions); splitting `store.ts` and its tests. More in `docs/design.md` section 12.
 
 ## Decisions to keep
-- A deliberately small data model: folders, lists, tasks, steps, notes, star, due date, done; a manual order for folders and lists only. No reminders, recurrence or attachments.
+- A deliberately small data model: folders, lists, tasks, steps, notes, star, due date, done; a manual order for folders, lists and open tasks. No reminders, recurrence or attachments.
 - The UI must stay instant on lists of several thousand items, mostly completed.
 - `Seq` comes from a one-row `Meta` counter taken inside the write transaction (`docs/design.md` section 5), never a sequence.
 - Union: pin its actions by commit sha; keep the deploy action's `show-log` at `never` (public logs); pin every action by commit sha; never recreate the deploy identity (`prevent_destroy`); trusted Postgres extensions only. Union's repo is read-only from here; send gaps to the owner or a union session.

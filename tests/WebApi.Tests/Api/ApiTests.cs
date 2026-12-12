@@ -150,6 +150,31 @@ public sealed class ApiTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Open_tasks_of_a_list_come_unranked_first_then_by_rank_and_search_ignores_the_rank()
+    {
+        var list = (await SendAsync(HttpMethod.Post, "/api/lists", """{"name":"Ordered tasks"}""", HttpStatusCode.Created)).GetProperty("id").GetGuid();
+        foreach (var title in new[] { "ordered one", "ordered two", "ordered three" })
+        {
+            var body = $$"""{"listId":"{{list}}","title":"{{title}}"}""";
+            await SendAsync(HttpMethod.Post, "/api/tasks", body, HttpStatusCode.Created);
+        }
+
+        var unranked = await TaskIdsAsync($"/api/tasks?listId={list}&q=ordered");
+
+        // By code point an upper-case key sorts before a lower-case one, whatever the database's locale says.
+        await SendAsync(HttpMethod.Patch, $"/api/tasks/{unranked[0]}", """{"rank":"a"}""", HttpStatusCode.OK);
+        var ranked = await SendAsync(HttpMethod.Patch, $"/api/tasks/{unranked[1]}", """{"rank":"V"}""", HttpStatusCode.OK);
+        Assert.Equal("V", ranked.GetProperty("rank").GetString());
+
+        Assert.Equal([unranked[2], unranked[1], unranked[0]], await TaskIdsAsync($"/api/tasks?listId={list}"));
+        Assert.Equal(unranked, await TaskIdsAsync($"/api/tasks?listId={list}&q=ordered"));
+    }
+
+    private async Task<List<Guid>> TaskIdsAsync(string path) =>
+        (await SendAsync(HttpMethod.Get, path, null, HttpStatusCode.OK)).GetProperty("items").EnumerateArray()
+            .Select(t => t.GetProperty("id").GetGuid()).ToList();
+
+    [Fact]
     public async Task A_list_can_join_a_folder_move_to_another_and_leave()
     {
         var home = await NewFolderAsync("Home");

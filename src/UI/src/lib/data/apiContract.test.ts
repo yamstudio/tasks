@@ -104,6 +104,23 @@ describe.each(subjects)('the Api contract (%s)', (_name, make) => {
     expect((await api.getFolders())[0]!.rank).toBe('V');
   });
 
+  it('ranks a task, keeps the rank through other edits, and orders only a list by it', async () => {
+    const { api, list, tick } = await withList();
+    const older = await api.createTask({ listId: list.id, title: 'Older errand' });
+    tick();
+    const newer = await api.createTask({ listId: list.id, title: 'Newer errand' });
+    expect(older.rank).toBeNull();
+    const ids = async (query: { listId?: string; q?: string }) =>
+      (await api.getTasks(query)).items.map((t) => t.id);
+    const searched = await ids({ q: 'errand' });
+
+    expect((await api.patchTask(newer.id, { rank: 'V' })).rank).toBe('V');
+    expect((await api.patchTask(newer.id, { starred: true })).rank).toBe('V'); // absent: untouched
+
+    expect(await ids({ listId: list.id })).toEqual([older.id, newer.id]); // never placed by hand comes first
+    expect(await ids({ q: 'errand' })).toEqual(searched);
+  });
+
   it('refuses to put a list in a folder that does not exist or was deleted', async () => {
     const { api, list } = await withList();
     const gone = await api.createFolder('Gone');

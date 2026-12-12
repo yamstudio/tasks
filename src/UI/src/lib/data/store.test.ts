@@ -698,3 +698,40 @@ describe('manual order', () => {
     expect(store.getState().lists.find((l) => l.id === kept.id)?.folderId).toBeNull();
   });
 });
+
+describe('placing a task', () => {
+  async function threeTasks() {
+    const context = setup();
+    const { fake, home, store } = context;
+    for (const title of ['Oldest', 'Middle', 'Newest']) fake.seedTask(home.id, title);
+    await store.init(home.id);
+    const shown = titles(store.getState().open);
+    return { ...context, shown };
+  }
+
+  it('moves the task at once, keeps it there after a reload, and leaves new tasks on top', async () => {
+    const { home, store, shown } = await threeTasks();
+    const [first, second, third] = shown;
+
+    const placed = store.placeTask(store.getState().open[2]!.id, 0);
+    expect(titles(store.getState().open)).toEqual([third, first, second]); // before anything is written
+    await placed;
+
+    await store.selectList(home.id);
+    expect(titles(store.getState().open)).toEqual([third, first, second]);
+
+    await store.addTask('Just added');
+    expect(titles(store.getState().open)).toEqual(['Just added', third, first, second]);
+  });
+
+  it('shows what is really there when a write is refused', async () => {
+    const { fake, home, store } = await threeTasks();
+    fake.failNext('patchTask');
+
+    await store.placeTask(store.getState().open[2]!.id, 0);
+
+    const stored = await fake.api.getTasks({ listId: home.id });
+    expect(store.getState().open).toEqual(stored.items);
+    expect(store.getState().error).not.toBeNull();
+  });
+});

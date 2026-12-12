@@ -32,7 +32,7 @@ export function guid(prefix: string, n: number): string {
 const FIELDS: Record<Kind, Field[]> = {
   Folder: ['Name', 'Rank'],
   List: ['Name', 'FolderId', 'Rank'],
-  Task: ['ListId', 'Title', 'Notes', 'DueDate', 'Starred', 'CompletedAt'],
+  Task: ['ListId', 'Title', 'Notes', 'DueDate', 'Starred', 'CompletedAt', 'Rank'],
   Step: ['TaskId', 'Title', 'CompletedAt'],
 };
 const REQUIRED: Record<Kind, Field[]> = {

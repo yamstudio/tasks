@@ -65,6 +65,7 @@ export function applyTaskPatch(task: TaskDto, patch: PatchTaskRequest): TaskDto 
   if (patch.notes !== undefined) next.notes = patch.notes === '' ? null : patch.notes;
   if (patch.dueDate !== undefined) next.dueDate = patch.dueDate;
   if (patch.completedAt !== undefined) next.completedAt = patch.completedAt;
+  if (patch.rank !== undefined) next.rank = patch.rank;
   return next;
 }
 

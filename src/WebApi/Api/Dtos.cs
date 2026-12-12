@@ -41,12 +41,13 @@ public sealed record TaskDto(
     DateOnly? DueDate,
     bool Starred,
     DateTime? CompletedAt,
+    string? Rank,
     DateTime CreatedAt,
     DateTime UpdatedAt)
 {
     /// <summary>The columns a read needs, as a query projection (the database returns only these, not the whole row).</summary>
     public static readonly Expression<Func<TaskItem, TaskDto>> Projection =
-        t => new TaskDto(t.Id, t.ListId, t.Title, t.Notes, t.DueDate, t.Starred, t.CompletedAt, t.CreatedAt, t.UpdatedAt);
+        t => new TaskDto(t.Id, t.ListId, t.Title, t.Notes, t.DueDate, t.Starred, t.CompletedAt, t.Rank, t.CreatedAt, t.UpdatedAt);
 
     private static readonly Func<TaskItem, TaskDto> Compiled = Projection.Compile();
 
@@ -134,6 +135,8 @@ public sealed class PatchTaskRequest : PatchRequest
     public bool? Starred { get => null; set => Set(Field.Starred, Values.Flag(value)); }
 
     public DateTimeOffset? CompletedAt { get => null; set => Set(Field.CompletedAt, Values.Instant(value)); }
+
+    public string? Rank { get => null; set => Set(Field.Rank, Values.Text(value)); }
 }
 
 public sealed class PatchStepRequest : PatchRequest

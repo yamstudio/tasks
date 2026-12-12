@@ -1,5 +1,5 @@
 import type { Api, TaskQuery } from './api';
-import { compareTasks } from './taskOrder';
+import { compareInList, compareTasks } from './taskOrder';
 import type { FolderDto, ListDto, StepDto, TaskDto } from './types';
 
 /**
@@ -118,7 +118,7 @@ export function createFakeApi() {
             (t) => t.title.toLowerCase().includes(needle) || (t.notes ?? '').toLowerCase().includes(needle),
           );
         }
-        rows = [...rows].sort(compareTasks);
+        rows = [...rows].sort(query.listId && !query.q?.trim() ? compareInList : compareTasks);
         const offset = query.offset ?? 0;
         const limit = query.limit ?? 500;
         const page = rows.slice(offset, offset + limit + 1);
@@ -138,6 +138,7 @@ export function createFakeApi() {
         dueDate: request.dueDate ?? null,
         starred: request.starred ?? false,
         completedAt: null,
+        rank: null,
         createdAt: stamp,
         updatedAt: stamp,
       };
@@ -153,6 +154,7 @@ export function createFakeApi() {
       if (patch.notes !== undefined) task.notes = patch.notes === '' ? null : patch.notes;
       if (patch.dueDate !== undefined) task.dueDate = patch.dueDate;
       if (patch.completedAt !== undefined) task.completedAt = patch.completedAt;
+      if (patch.rank !== undefined) task.rank = patch.rank;
       task.updatedAt = clock();
       return { ...task };
     },
@@ -216,6 +218,7 @@ export function createFakeApi() {
         dueDate: null,
         starred: false,
         completedAt: null,
+        rank: null,
         createdAt: stamp,
         updatedAt: stamp,
         ...extra,

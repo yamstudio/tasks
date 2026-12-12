@@ -1,7 +1,7 @@
 import type { Engine } from '../sync/engine';
 import type { Fields, WireState, WireValue } from '../sync/wire';
 import type { Api, TaskQuery } from './api';
-import { compareTasks } from './taskOrder';
+import { compareInList, compareTasks } from './taskOrder';
 import type { FolderDto, ListDto, PatchStepRequest, PatchTaskRequest, StepDto, TaskDto } from './types';
 
 /** An edit for something that is not (or no longer) there; the offline twin of the server's 404. */
@@ -62,6 +62,7 @@ function toTask(state: WireState): TaskDto {
     dueDate: f.DueDate?.t === 'date' ? f.DueDate.v : null,
     starred: f.Starred?.t === 'flag' ? f.Starred.v : false,
     completedAt: fromInstant(f.CompletedAt),
+    rank: fromText(f.Rank),
     createdAt: instant(state.createdAt),
     updatedAt: instant(state.updatedAt),
   };
@@ -121,6 +122,7 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
       fields.DueDate = patch.dueDate === null ? nothing : { t: 'date', v: patch.dueDate };
     if (patch.starred != null) fields.Starred = { t: 'flag', v: patch.starred };
     if (patch.completedAt !== undefined) fields.CompletedAt = toWireInstant(patch.completedAt);
+    if (patch.rank !== undefined) fields.Rank = patch.rank === null ? nothing : text(patch.rank);
     return fields;
   }
 
@@ -211,7 +213,7 @@ export function createEngineApi(engine: Engine, newId: () => string): Api {
             (t) => t.title.toLowerCase().includes(needle) || (t.notes ?? '').toLowerCase().includes(needle),
           );
         }
-        rows.sort(compareTasks);
+        rows.sort(query.listId && !needle ? compareInList : compareTasks);
         const offset = Math.max(query.offset ?? 0, 0);
         const limit = Math.max(query.limit ?? DEFAULT_LIMIT, 1);
         return { items: rows.slice(offset, offset + limit), hasMore: rows.length > offset + limit };

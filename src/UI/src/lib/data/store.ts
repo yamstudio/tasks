@@ -12,7 +12,8 @@ import {
   type AppState,
   applyTaskPatch,
 } from './state';
-import { upsertSorted } from './taskOrder';
+import { planPlaceTask } from './rank';
+import { compareInList, compareTasks, upsertSorted } from './taskOrder';
 import type { PatchStepRequest, PatchTaskRequest, StepDto, TaskDto } from './types';
 
 // The app's state and every way it changes. Plain TypeScript with no framework imports: the UI layer only
@@ -84,7 +85,8 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     };
     if (inSearch) {
       const wasShown = state.results.some((t) => t.id === task.id);
-      return { ...withoutIt, results: wasShown ? upsertSorted(state.results, task) : withoutIt.results };
+      const results = wasShown ? upsertSorted(state.results, task, compareTasks) : withoutIt.results;
+      return { ...withoutIt, results };
     }
     if (task.listId !== state.selectedListId) return withoutIt;
     if (task.completedAt === null) return { ...withoutIt, open: upsertSorted(state.open, task) };
@@ -364,6 +366,39 @@ export function createStore(api: Api, options: { now?: () => Date } = {}) {
     toggleStar: (id: string) => {
       const task = findTask(id);
       return task ? updateTask(id, { starred: !task.starred }) : Promise.resolve();
+    },
+
+    /**
+     * Puts an open task at `index` among the open tasks of the list on screen (what dropping it there means). Usually
+     * one edit; dropping below tasks never placed by hand gives keys to those from there down (`planPlaceTask`).
+     */
+    async placeTask(id: string, index: number) {
+      const listId = state.selectedListId;
+      if (listId === null || state.query !== '') return;
+      const changes = planPlaceTask(state.open, id, index);
+      if (changes.length === 0) return;
+      tasksRev++;
+      const ranks = new Map(changes.map((c) => [c.id, c.rank]));
+      const ranked = (t: TaskDto) => (ranks.has(t.id) ? { ...t, rank: ranks.get(t.id)! } : t);
+      // All at once, so the row lands where it was dropped instead of jumping while the edits are written one by one.
+      set({
+        open: state.open.map(ranked).sort(compareInList),
+        ...(state.selectedTask ? { selectedTask: ranked(state.selectedTask) } : {}),
+      });
+      // Every write settles before anything is read back, or the reload could miss the ones still on their way.
+      const written = await Promise.allSettled(
+        changes.map((c) =>
+          enqueue(c.id, async () => {
+            await api.patchTask(c.id, { rank: c.rank });
+          }),
+        ),
+      );
+      const refused = written.find((r) => r.status === 'rejected');
+      if (refused) {
+        // Some keys may have been written and some not: show what is really there.
+        await refresh();
+        fail(refused.reason);
+      }
     },
 
     async deleteTask(id: string) {
