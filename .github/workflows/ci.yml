@@ -115,7 +115,7 @@ jobs:
             echo "APP_ENTRA_OWNER_OBJECT_ID=$(uuidgen)"
           } > "$RUNNER_TEMP/contract.env"
       - name: Check the platform contract
-        uses: yamstudio/union/.github/actions/contract@f88928c3458427ebb863239dd2576e86eb90aed3
+        uses: yamstudio/union/.github/actions/contract@c81c4d3d9a82b22f0d785c559ac9c32a0f6e1ee6
         with:
           archive: ${{ runner.temp }}/tasks.tar.gz
           env-file: ${{ runner.temp }}/contract.env

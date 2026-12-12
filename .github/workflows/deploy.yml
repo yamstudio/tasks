@@ -127,7 +127,7 @@ jobs:
 
       - name: Deploy to union
         id: union
-        uses: yamstudio/union/.github/actions/deploy@f88928c3458427ebb863239dd2576e86eb90aed3
+        uses: yamstudio/union/.github/actions/deploy@c81c4d3d9a82b22f0d785c559ac9c32a0f6e1ee6
         with:
           show-log: never  # public logs: the app and migration output is not copied here
           archive: ${{ runner.temp }}/image/tasks.tar.gz
