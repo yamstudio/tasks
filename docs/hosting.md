@@ -6,7 +6,7 @@ Tasks runs on **union** (public repo `yamstudio/union`), a shared single-VM host
 
 ## The image
 
-`Containerfile` builds one arm64 image: the API, the built UI in `static/` next to it, and a separate migrate executable in `/migrate`. The UI and WebAssembly stages build on the build machine's architecture, so no emulation is needed. `.dockerignore` is a whitelist, so nothing outside the listed sources can reach a layer. There is no `USER` line on purpose: union runs the container with `--userns=keep-id`, and an image user can break the socket and `/data`.
+`Containerfile` builds one amd64 image: the API, the built UI in `static/` next to it, and a separate migrate executable in `/migrate`. The UI and WebAssembly stages build on the build machine's architecture, so no emulation is needed. `.dockerignore` is a whitelist, so nothing outside the listed sources can reach a layer. There is no `USER` line on purpose: union runs the container with `--userns=keep-id`, and an image user can break the socket and `/data`.
 
 The `union.*` labels describe it. `union.label` (build argument `UNION_LABEL`) is the host name label, the unix user and the database name; the first deploy claims it for the deploy identity.
 
