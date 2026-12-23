@@ -1,5 +1,5 @@
 # The Tasks image for union (docs/hosting.md). Build for the host's architecture:
-#   podman build --platform linux/arm64 -t localhost/tasks:TAG .
+#   podman build --platform linux/amd64 -t localhost/tasks:TAG .
 #   podman save --format docker-archive localhost/tasks:TAG | gzip > tasks.tar.gz
 # Everything that does not depend on the CPU (the UI, the WebAssembly core, the managed code) is built on the build machine's own
 # architecture, so cross-building needs no emulation; only the final runtime layer is the target's.
