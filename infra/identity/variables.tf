@@ -26,7 +26,12 @@ variable "github_repo" {
 
 variable "app_owner_object_id" {
   type        = string
-  description = "Object id of the owner: owns the app registrations, and is the one user who may sign in. Kept out of the repo: the repo is public."
+  description = "Object id of the one user allowed to sign in to the app. Kept out of the repo."
+}
+
+variable "admin_object_id" {
+  type        = string
+  description = "Object id of the account that runs Terraform: reads and writes the state. Not the sign-in user's day-to-day account."
 }
 
 # --- Tasks on union (union.tf). Values come from the owner's gitignored terraform.tfvars; see terraform.tfvars.example. ---
