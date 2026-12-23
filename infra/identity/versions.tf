@@ -12,12 +12,8 @@ terraform {
     }
   }
 
-  # Own state, in its OWN container (tfstate-identity), separate from the app layer's (var.tfstate_container): this
-  # layer is applied by the owner from a laptop, never by CI, and no CI identity may have any right on this container.
-  # Names come from -backend-config=backend.hcl.
-  backend "azurerm" {
-    use_azuread_auth = true
-  }
+  # Applied by the owner from a laptop, never by CI. State is a local file outside the working tree; the gitignored backend.hcl gives its path.
+  backend "local" {}
 }
 
 provider "azuread" {
