@@ -48,7 +48,7 @@ jobs:
           echo "::add-mask::$OBJECT_ID"
 
       - name: Ask union
-        uses: yamstudio/union/.github/actions/deploy@c81c4d3d9a82b22f0d785c559ac9c32a0f6e1ee6
+        uses: yamstudio/union/.github/actions/deploy@a7367e5c0e9218dea80cd15d06c99b9a3e864c00
         with:
           show-log: never  # public logs: the app and migration output is not copied here
           command: ${{ inputs.command }}
