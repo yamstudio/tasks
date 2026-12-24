@@ -14,7 +14,6 @@ Read this before touching `infra/`, `.github/workflows/` or any Azure role.
 |---|---|
 | `theseus-union-deploy` | the deploy identity. Trusts only this repository's `production` environment; holds union's `deploy` app role and may write image archives under its own prefix, nothing else |
 | `theseus-tasks-signin` | the sign-in registration: public client, one redirect (`https://<host>/signin-oidc`), assignment required, the owner assigned |
-| the state storage account | a copy of this layer's earlier state |
 
 **Never recreate the deploy identity.** Its object id is the app's namespace on union: the label, the data and the image prefix belong to it. It carries `prevent_destroy`; the recovery, if it happens anyway, is in union's `RUNBOOK.md`.
 
@@ -32,9 +31,9 @@ terraform apply
 
 ## From nothing
 
-Write `backend.hcl`, create the resource group by hand, then `init -backend-config=backend.hcl` and `apply`. State is local and the only current copy: back it up encrypted after every apply.
+Write `backend.hcl`, create the resource group by hand, then `init -backend-config=backend.hcl` and `apply`. State is local and the only copy: back it up encrypted after every apply.
 
 ## Rules for Claude
 - Allowed without asking: `terraform fmt`, `terraform init -backend=false`, `terraform validate`.
 - `plan`, `output`, or anything using the owner's login only when the owner asks. Never `apply`, `destroy`, `import` or `state`.
-- Never destroy the state account or its container.
+- Never delete or overwrite the local state file.
