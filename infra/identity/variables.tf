@@ -8,16 +8,6 @@ variable "tenant_id" {
   description = "Entra tenant id. Kept out of the repo: the repo is public."
 }
 
-variable "state_resource_group" {
-  type        = string
-  description = "Resource group (created by hand) holding the Terraform state account."
-}
-
-variable "tfstate_storage_account" {
-  type        = string
-  description = "Name of the storage account this layer creates to hold its Terraform state (in state_resource_group). Globally unique, 3 to 24 lowercase letters and digits. Kept out of the repo: the repo is public."
-}
-
 variable "github_repo" {
   type        = string
   description = "The repository part of the OIDC subject (the immutable form, owner@id/name@id) whose `production` environment may deploy."
