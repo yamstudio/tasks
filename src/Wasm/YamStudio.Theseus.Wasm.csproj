@@ -1,4 +1,4 @@
-<Project Sdk="NetWasm.Sdk/0.16.0">
+<Project Sdk="NetWasm.Sdk/0.18.1">
   <PropertyGroup>
     <OutputType>JsModule</OutputType>
     <NetWasmJavaScriptHosts>page;node</NetWasmJavaScriptHosts>
