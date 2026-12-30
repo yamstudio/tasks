@@ -38,9 +38,7 @@
 </script>
 
 <li
-  class="row"
-  class:selected
-  class:done
+  class={['row', { selected, done }]}
   data-sort-id={task.id}
   {@attach rowSwipe({
     content: '.content',
@@ -70,8 +68,7 @@
     </button>
     <button
       type="button"
-      class="star icon"
-      class:on={task.starred}
+      class={['star', 'icon', { on: task.starred }]}
       aria-pressed={task.starred}
       aria-label={task.starred ? `Remove star from “${task.title}”` : `Star “${task.title}”`}
       onclick={onstar}

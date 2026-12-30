@@ -48,7 +48,7 @@
     />
   {:else}
     <button type="button" class="toggle" aria-expanded={expanded} onclick={ontoggle}>
-      <span class="chevron" class:open={expanded}><Icon name="chevron" size={16} /></span>
+      <span class={['chevron', { open: expanded }]}><Icon name="chevron" size={16} /></span>
       <span class="name">{folder.name}</span>
     </button>
     {#if mode === 'confirm-delete'}

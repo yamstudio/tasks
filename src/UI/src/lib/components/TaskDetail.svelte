@@ -46,8 +46,7 @@
     </button>
     <button
       type="button"
-      class="icon star"
-      class:on={task.starred}
+      class={['icon', 'star', { on: task.starred }]}
       aria-pressed={task.starred}
       aria-label={task.starred ? 'Remove star' : 'Star'}
       onclick={() => store.toggleStar(task.id)}
@@ -65,8 +64,7 @@
       onchange={() => store.toggleDone(task.id)}
     />
     <input
-      class="title"
-      class:done
+      class={['title', { done }]}
       aria-label="Title"
       maxlength="500"
       bind:value={title}
@@ -89,7 +87,7 @@
                 completedAt: step.completedAt === null ? new Date().toISOString() : null,
               })}
           />
-          <span class:done={step.completedAt !== null}>{step.title}</span>
+          <span class={{ done: step.completedAt !== null }}>{step.title}</span>
           <button
             type="button"
             class="icon"

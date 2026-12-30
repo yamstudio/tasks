@@ -126,8 +126,7 @@
       role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={item.checked}
       aria-haspopup={item.children ? 'menu' : undefined}
-      class="item"
-      class:danger={item.danger}
+      class={['item', { danger: item.danger }]}
       onclick={() => choose(item)}
     >
       <span class="text">{item.label}</span>
