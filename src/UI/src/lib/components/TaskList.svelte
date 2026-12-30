@@ -86,7 +86,7 @@
       aria-expanded={ui.completed.expanded}
       onclick={() => store.setCompletedExpanded(!ui.completed.expanded)}
     >
-      <span class="chevron" class:open={ui.completed.expanded}><Icon name="chevron" size={18} /></span>
+      <span class={['chevron', { open: ui.completed.expanded }]}><Icon name="chevron" size={18} /></span>
       Completed
     </button>
     {#if ui.completed.expanded}

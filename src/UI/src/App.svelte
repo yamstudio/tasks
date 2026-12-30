@@ -151,7 +151,7 @@
   ontouchcancel={edgeSwipe.end}
 />
 
-<div class="shell" class:has-detail={ui.selectedTask !== null}>
+<div class={['shell', { 'has-detail': ui.selectedTask !== null }]}>
   <header class="topbar" inert={detailUp}>
     <button
       type="button"
@@ -179,7 +179,7 @@
     <button type="button" class="scrim" aria-label="Close lists" onclick={() => (menuOpen = false)}></button>
   {/if}
 
-  <aside class="sidebar" class:open={menuOpen} bind:this={sidebar} inert={phone && !menuOpen}>
+  <aside class={['sidebar', { open: menuOpen }]} bind:this={sidebar} inert={phone && !menuOpen}>
     <Sidebar onpick={showLists} onclose={() => (menuOpen = false)} />
   </aside>
 

@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@oazapfts/runtime": "^1.2.0",
     "@playwright/test": "^1.66.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/jest-dom": "^8.0.0",
@@ -45,7 +46,9 @@
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
   },
-  "dependencies": {
-    "@oazapfts/runtime": "^1.2.0"
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.0"
+    }
   }
 }
